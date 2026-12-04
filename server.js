@@ -15,6 +15,7 @@ const BOT_USERNAME = String(process.env.TELEGRAM_BOT_USERNAME || 'UrlHackerBot')
 const DATA_FILE = process.env.DATA_FILE || path.join(__dirname, 'data', 'store.json');
 const MAX_AUTH_AGE_SECONDS = 24 * 60 * 60;
 const FEATURED_SERVICE_ID = 'tiktok_comment_likes';
+const HOME_SCREEN_TASK_ID = 'home-screen-shortcut';
 const CATEGORIES = [
   { id: 'comments', name: 'إعجابات تعليقات تيك توك', icon: '♡', description: 'إعجابات على تعليق في TikTok' },
 ];
@@ -31,7 +32,7 @@ if (firestoreConfigured(process.env)) {
 }
 
 function emptyState() {
-  return { version: 2, users: {}, services: [], orders: [], pointsLedger: [], tasks: [], taskSubmissions: [], topupPackages: [], topups: [], settings: { provider: {}, topupConfig: normalizeTopupConfig() } };
+  return { version: 2, users: {}, services: [], orders: [], pointsLedger: [], tasks: [], taskSubmissions: [], homeScreenCompletions: [], topupPackages: [], topups: [], settings: { provider: {}, topupConfig: normalizeTopupConfig() } };
 }
 
 function ensureStore() {
@@ -49,6 +50,7 @@ function ensureStore() {
       pointsLedger: Array.isArray(loaded.pointsLedger) ? loaded.pointsLedger : [],
       tasks: Array.isArray(loaded.tasks) ? loaded.tasks : [],
       taskSubmissions: Array.isArray(loaded.taskSubmissions) ? loaded.taskSubmissions : [],
+      homeScreenCompletions: Array.isArray(loaded.homeScreenCompletions) ? loaded.homeScreenCompletions : [],
       topupPackages: Array.isArray(loaded.topupPackages) ? loaded.topupPackages : [],
       topups: Array.isArray(loaded.topups) ? loaded.topups : [],
       settings: { ...(loaded.settings && typeof loaded.settings === 'object' ? loaded.settings : {}), provider: loaded.settings?.provider && typeof loaded.settings.provider === 'object' ? loaded.settings.provider : {}, topupConfig: normalizeTopupConfig(loaded.settings?.topupConfig) },
@@ -63,9 +65,9 @@ let store = firestorePersistence ? persistenceEmptyState() : ensureStore();
 function persist() {
   if (firestorePersistence) {
     if (persistenceFailure) return Promise.reject(persistenceFailure);
-    const snapshot = JSON.parse(JSON.stringify(store));
     const operation = persistenceQueue.then(() => {
       if (persistenceFailure) throw persistenceFailure;
+      const snapshot = JSON.parse(JSON.stringify(store));
       return firestorePersistence.commit(snapshot);
     });
     // Keep the queue usable for bookkeeping, but permanently fail closed after
@@ -82,6 +84,20 @@ function persist() {
   fs.renameSync(tmp, DATA_FILE);
 }
 
+function queueFirestoreTransaction(mutator, afterCommit) {
+  if (!firestorePersistence || typeof firestorePersistence.transaction !== 'function') return Promise.reject(new Error('Firestore transactions are required for this reward.'));
+  if (persistenceFailure) return Promise.reject(persistenceFailure);
+  const operation = persistenceQueue.then(async () => {
+    if (persistenceFailure) throw persistenceFailure;
+    const result = await firestorePersistence.transaction(mutator);
+    if (afterCommit) afterCommit(result);
+    return result;
+  });
+  persistenceQueue = operation.catch((error) => { persistenceFailure = persistenceFailure || error; });
+  operation.catch(() => {});
+  return operation;
+}
+
 function makeId(prefix) { return `${prefix}_${crypto.randomBytes(8).toString('hex')}`; }
 function cleanText(value, maxLength) { return String(value || '').trim().slice(0, maxLength); }
 function isHttpsUrl(value) {
@@ -91,6 +107,7 @@ function isHttpsUrl(value) {
 function nowIso() { return new Date().toISOString(); }
 
 function ensureFeaturedService() {
+  if (!Array.isArray(store.homeScreenCompletions)) store.homeScreenCompletions = [];
   let featured = store.services.find((item) => item.id === FEATURED_SERVICE_ID);
   if (!featured) {
     featured = {
@@ -120,6 +137,15 @@ function ensureFeaturedService() {
   store.settings.topupConfig = normalizeTopupConfig(store.settings.topupConfig);
   if (store.topupPackages.length === 0) {
     store.topupPackages = DEFAULT_TOPUP_PACKAGES.map((item) => ({ ...item, createdAt: nowIso(), updatedAt: nowIso() }));
+  }
+  if (!store.tasks.some((item) => item.id === HOME_SCREEN_TASK_ID)) {
+    store.tasks.push({
+      id: HOME_SCREEN_TASK_ID,
+      title: 'إضافة SMM WAHM إلى الشاشة الرئيسية',
+      description: 'أنشئ اختصارًا للتطبيق. تُمنح المكافأة مرة واحدة فقط بعد تأكيد Telegram.',
+      type: 'home_screen', actionUrl: '', rewardPoints: 10, enabled: true,
+      createdAt: nowIso(), updatedAt: nowIso(),
+    });
   }
   return persist();
 }
@@ -332,6 +358,42 @@ function addPoints(userId, amount, note, adminId = 'system') {
   store.pointsLedger.push(entry);
   return entry;
 }
+function applyHomeScreenCompletion(state, identity) {
+  if (!Array.isArray(state.homeScreenCompletions)) state.homeScreenCompletions = [];
+  const userId = String(identity.id);
+  const existing = state.homeScreenCompletions.find((item) => item.id === userId || item.userId === userId);
+  if (existing) return { state, result: { awarded: false, alreadyCompleted: true, rewardPoints: Number(existing.rewardPoints || 0), completion: existing } };
+  const task = state.tasks.find((item) => item.id === HOME_SCREEN_TASK_ID && item.type === 'home_screen' && item.enabled);
+  const rewardPoints = Number(task && task.rewardPoints);
+  if (!task || !Number.isInteger(rewardPoints) || rewardPoints < 1 || rewardPoints > 100000) {
+    return { state, result: { awarded: false, unavailable: true } };
+  }
+  const completedAt = nowIso();
+  let user = state.users[userId];
+  if (!user) {
+    user = {
+      telegramId: userId,
+      displayName: [identity.firstName, identity.lastName].filter(Boolean).join(' ') || 'مستخدم Telegram',
+      username: identity.username || '', photoUrl: identity.photoUrl || '', bio: '', points: 0,
+      referrerId: '', createdAt: completedAt, updatedAt: completedAt,
+    };
+    state.users[userId] = user;
+  }
+  user.points = Number(user.points || 0) + rewardPoints;
+  user.updatedAt = completedAt;
+  const entry = { id: makeId('pts'), userId, amount: rewardPoints, note: 'مكافأة إضافة التطبيق للشاشة الرئيسية', createdAt: completedAt, adminId: 'home-screen-shortcut' };
+  const submission = {
+    id: `home_screen_${userId}`, taskId: task.id, taskTitle: task.title, userId,
+    displayName: user.displayName, username: user.username || '', proof: 'Telegram homeScreenAdded event',
+    status: 'approved', createdAt: completedAt, updatedAt: completedAt, reviewedAt: completedAt,
+    reviewNote: 'Telegram confirmed the home-screen shortcut was added.', rewardPoints,
+  };
+  const completion = { id: userId, userId, taskId: task.id, rewardPoints, sourceEvent: 'homeScreenAdded', completedAt };
+  state.pointsLedger.push(entry);
+  state.taskSubmissions.push(submission);
+  state.homeScreenCompletions.push(completion);
+  return { state, result: { awarded: true, alreadyCompleted: false, rewardPoints, balance: user.points, completedAt, completion, entry, submission, user: { ...user } } };
+}
 function findTopupByPayload(payload) { return store.topups.find((item) => item.id === String(payload || '')); }
 function validatePayment(payment, fromId, topup) {
   return Boolean(topup && topup.userId === String(fromId) && topup.stars === Number(payment.total_amount) && payment.currency === 'XTR');
@@ -367,7 +429,10 @@ app.get('/api/bootstrap', requireTelegram, (req, res) => {
     services: store.services.filter((item) => item.enabled && item.id === FEATURED_SERVICE_ID).map(publicService),
     orders: userOrders,
     pointsHistory: sortedNewest(store.pointsLedger.filter((item) => item.userId === req.telegramUser.id), 50),
-    tasks: store.tasks.filter((task) => task.enabled).map(publicTask),
+    tasks: store.tasks.filter((task) => task.enabled).map((task) => ({
+      ...publicTask(task),
+      ...(task.type === 'home_screen' ? { completed: store.homeScreenCompletions.some((item) => item.userId === req.telegramUser.id || item.id === req.telegramUser.id) } : {}),
+    })),
     mySubmissions: userSubmissions,
     topupPackages: store.topupPackages.filter((item) => item.enabled).map(publicPackage),
     myTopups: sortedNewest(store.topups.filter((item) => item.userId === req.telegramUser.id), 20).map(({ id, stars, points, status, createdAt, paidAt }) => ({ id, stars, points, status, createdAt, paidAt })),
@@ -414,6 +479,7 @@ app.post('/api/orders', requireTelegram, (req, res) => {
 app.post('/api/tasks/:id/submit', requireTelegram, (req, res) => {
   const task = store.tasks.find((item) => item.id === req.params.id && item.enabled);
   if (!task) return res.status(404).json({ error: 'المهمة غير متاحة.' });
+  if (task.type === 'home_screen') return res.status(400).json({ error: 'تُكمل مهمة الاختصار تلقائيًا بعد تأكيد Telegram، ولا تقبل إثباتًا يدويًا.' });
   const proof = cleanText(req.body && req.body.proof, 500);
   if (proof.length < 4) return res.status(400).json({ error: 'أضف رابطًا أو وصفًا مختصرًا لإثبات إتمام المهمة.' });
   const existing = store.taskSubmissions.find((item) => item.taskId === task.id && item.userId === req.telegramUser.id && ['pending', 'approved'].includes(item.status));
@@ -427,6 +493,43 @@ app.post('/api/tasks/:id/submit', requireTelegram, (req, res) => {
   store.taskSubmissions.push(submission);
   persist();
   res.status(201).json({ ok: true, submission });
+});
+
+app.post('/api/tasks/home-screen/complete', requireTelegram, async (req, res) => {
+  if (!firestorePersistence || typeof firestorePersistence.transaction !== 'function') return res.status(503).json({ error: 'هذه المكافأة تتطلب حفظًا دائمًا في Firestore.' });
+  if (req.body?.event !== 'homeScreenAdded' || req.body?.statusBeforeAdd !== 'missed') return res.status(400).json({ error: 'لا تُمنح النقاط إلا بعد تأكيد Telegram لإضافة جديدة.' });
+  const task = store.tasks.find((item) => item.id === HOME_SCREEN_TASK_ID && item.type === 'home_screen' && item.enabled);
+  if (!task) return res.status(404).json({ error: 'مهمة الاختصار غير متاحة حاليًا.' });
+  try {
+    const transaction = await queueFirestoreTransaction(
+      (current) => applyHomeScreenCompletion(current, req.telegramUser),
+      (committed) => {
+        const result = committed && committed.result;
+        if (!result) return;
+        if (!Array.isArray(store.homeScreenCompletions)) store.homeScreenCompletions = [];
+        if (result.completion && !store.homeScreenCompletions.some((item) => item.id === req.telegramUser.id)) store.homeScreenCompletions.push(result.completion);
+        if (!result.awarded) return;
+        const currentUser = store.users[req.telegramUser.id];
+        if (currentUser) {
+          currentUser.points = Number(currentUser.points || 0) + result.rewardPoints;
+          currentUser.updatedAt = result.completedAt;
+        } else {
+          store.users[req.telegramUser.id] = result.user;
+        }
+        if (!store.pointsLedger.some((item) => item.id === result.entry.id)) store.pointsLedger.push(result.entry);
+        if (!store.taskSubmissions.some((item) => item.id === result.submission.id)) store.taskSubmissions.push(result.submission);
+      },
+    );
+    const result = transaction && transaction.result;
+    if (!result || result.unavailable) return res.status(409).json({ error: 'مهمة الاختصار غير مفعّلة أو إعداد مكافأتها غير صالح.' });
+    res.json({
+      ok: true, awarded: Boolean(result.awarded), alreadyCompleted: Boolean(result.alreadyCompleted),
+      rewardPoints: Number(result.rewardPoints || 0), balance: Number(store.users[req.telegramUser.id]?.points || 0),
+    });
+  } catch (error) {
+    console.error('Home-screen reward transaction failed:', error.message);
+    res.status(503).json({ error: 'تعذر حفظ مكافأة المهمة في Firestore؛ لم يتم تأكيدها.' });
+  }
 });
 
 app.post('/api/topups', requireTelegram, async (req, res) => {
@@ -630,6 +733,15 @@ app.post('/api/admin/tasks', requireTelegram, requireAdmin, (req, res) => {
 app.put('/api/admin/tasks/:id', requireTelegram, requireAdmin, (req, res) => {
   const task = store.tasks.find((item) => item.id === req.params.id);
   if (!task) return res.status(404).json({ error: 'المهمة غير موجودة.' });
+  if (task.type === 'home_screen') {
+    const rewardPoints = Number(req.body && req.body.rewardPoints);
+    if (!Number.isInteger(rewardPoints) || rewardPoints < 1 || rewardPoints > 100000) return res.status(400).json({ error: 'مكافأة المهمة يجب أن تكون من 1 إلى 100,000 نقطة.' });
+    task.rewardPoints = rewardPoints;
+    task.enabled = Boolean(req.body && req.body.enabled);
+    task.updatedAt = nowIso();
+    persist();
+    return res.json({ ok: true, task });
+  }
   const title = cleanText(req.body && req.body.title, 80);
   const description = cleanText(req.body && req.body.description, 240);
   const actionUrl = cleanText(req.body && req.body.actionUrl, 500);
@@ -646,6 +758,7 @@ app.put('/api/admin/tasks/:id', requireTelegram, requireAdmin, (req, res) => {
 app.post('/api/admin/task-submissions/:id/review', requireTelegram, requireAdmin, (req, res) => {
   const submission = store.taskSubmissions.find((item) => item.id === req.params.id);
   if (!submission) return res.status(404).json({ error: 'طلب المهمة غير موجود.' });
+  if (submission.taskId === HOME_SCREEN_TASK_ID || submission.proof === 'Telegram homeScreenAdded event') return res.status(400).json({ error: 'مهمة الاختصار لا تُكافأ عبر المراجعة اليدوية.' });
   if (submission.status !== 'pending') return res.status(409).json({ error: 'تمت مراجعة هذا الطلب مسبقًا.' });
   const status = cleanText(req.body && req.body.status, 20);
   const reviewNote = cleanText(req.body && req.body.reviewNote, 160);
@@ -717,4 +830,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { app, initializeStore, persist, getStore: () => store, getPersistenceFailure: () => persistenceFailure };
+module.exports = { app, initializeStore, persist, getStore: () => store, getPersistenceFailure: () => persistenceFailure, HOME_SCREEN_TASK_ID, applyHomeScreenCompletion };

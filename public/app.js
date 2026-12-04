@@ -47,8 +47,38 @@
     storage_warning: 'Balances and orders are stored in Firestore. Scheduled backups are not enabled; avoid deleting data manually.',
     stars_webhook_warning: 'Do not enable top-ups until the bot webhook and pre_checkout_query, successful_payment, and TELEGRAM_WEBHOOK_SECRET have been verified.',
   });
+  Object.assign(i18n.ar, {
+    tasks_desc: 'أكمل المهام بحسب تعليماتها. مكافأة الاختصار لا تُصرف إلا بعد تأكيد Telegram، وقد لا يصل التأكيد في بعض الأجهزة.',
+    task_home_screen: 'اختصار الشاشة الرئيسية', home_screen_add: 'أضف إلى الشاشة الرئيسية',
+    home_screen_title: 'إضافة SMM WAHM إلى الشاشة الرئيسية', home_screen_desc: 'أنشئ اختصارًا للتطبيق. تُمنح المكافأة مرة واحدة فقط بعد تأكيد Telegram.',
+    home_screen_unsupported: 'نسخة Telegram لديك لا تدعم فحص أو إضافة اختصار الشاشة الرئيسية؛ لم تُمنح نقاط.',
+    home_screen_unknown: 'تعذر على Telegram تحديد حالة الاختصار؛ لم تُمنح نقاط. حدّث Telegram أو جرّب لاحقًا.',
+    home_screen_already: 'يبدو أن الاختصار موجود مسبقًا. المكافأة مرة واحدة فقط ولا تُصرف بعد إضافة سابقة.',
+    home_screen_wait: 'إذا أظهر Telegram أن الاختصار غير موجود، أضفه من نافذته. تعتمد المكافأة على حدث homeScreenAdded الذي يصل للجهاز، وقد لا ترسله بعض الأجهزة. الحدث غير موقّع للخادم ويمكن تزويره من مستخدم متقدم، لكن المكافأة تُصرف مرة واحدة لكل حساب.',
+    home_screen_waiting: 'بانتظار تأكيد Telegram لإضافة الاختصار…',
+    home_screen_no_event: 'لم يصل تأكيد Telegram، لذلك لم تُمنح نقاط. قد لا تُرسل بعض الأجهزة حدث التأكيد.',
+    home_screen_awarded: 'أكد Telegram إضافة الاختصار؛ أُضيفت {points} نقطة إلى رصيدك.',
+    home_screen_duplicate: 'سبق صرف مكافأة الاختصار لهذا الحساب.',
+    home_screen_error: 'تعذر حفظ المكافأة في Firestore؛ لم يتم تأكيدها. تواصل مع الإدارة قبل المحاولة مجددًا.',
+    home_screen_admin_note: 'مهمة نظام تلقائية: العنوان والتعليمات ثابتة. يمكنك تعديل المكافأة وتفعيل المهمة أو إيقافها.',
+  });
+  Object.assign(i18n.en, {
+    tasks_desc: 'Complete each task as instructed. The shortcut reward is granted only after Telegram confirms it, and some devices may not send that confirmation.',
+    task_home_screen: 'Home-screen shortcut', home_screen_add: 'Add to home screen',
+    home_screen_title: 'Add SMM WAHM to your home screen', home_screen_desc: 'Create an app shortcut. The reward is granted once, after Telegram confirms it.',
+    home_screen_unsupported: 'Your Telegram version does not support checking or adding a home-screen shortcut. No points were awarded.',
+    home_screen_unknown: 'Telegram could not determine the shortcut status. No points were awarded. Update Telegram or try again later.',
+    home_screen_already: 'The shortcut appears to already exist. This reward is one-time and is not granted for a previous addition.',
+    home_screen_wait: 'If Telegram reports that the shortcut is missing, add it from its prompt. The reward depends on the homeScreenAdded event received by the device, which some devices may not send. The event is not signed for server verification and an advanced user can spoof it, but the reward is limited to once per account.',
+    home_screen_waiting: 'Waiting for Telegram to confirm the shortcut…',
+    home_screen_no_event: 'Telegram did not send confirmation, so no points were awarded. Some devices may omit the confirmation event.',
+    home_screen_awarded: 'Telegram confirmed the shortcut; {points} points were added to your balance.',
+    home_screen_duplicate: 'The shortcut reward was already granted to this account.',
+    home_screen_error: 'Firestore could not save the reward, so it was not confirmed. Contact the admin before trying again.',
+    home_screen_admin_note: 'Automatic system task: title and instructions are fixed. You can change the reward and enable or disable the task.',
+  });
 
-  const state = { initData: '', data: null, page: 'home', category: 'all', orderService: null, admin: null, adminTab: 'orders', language: 'ar', theme: 'light' };
+  const state = { initData: '', data: null, page: 'home', category: 'all', orderService: null, admin: null, adminTab: 'orders', language: 'ar', theme: 'light', homeScreenPending: false };
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
   const pageContent = $('#pageContent');
@@ -272,20 +302,94 @@
   function latestSubmission(taskId) {
     return (state.data.mySubmissions || []).filter((item) => item.taskId === taskId).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))[0];
   }
+  function checkHomeScreenStatus() {
+    return new Promise((resolve) => {
+      if (typeof tg?.checkHomeScreenStatus !== 'function') return resolve('unsupported');
+      let settled = false;
+      const finish = (status) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve(['added', 'missed', 'unsupported', 'unknown'].includes(status) ? status : 'unknown');
+      };
+      const timer = setTimeout(() => finish('unknown'), 5000);
+      try {
+        const returned = tg.checkHomeScreenStatus((status) => finish(status));
+        if (typeof returned === 'string') finish(returned);
+      } catch (_) { finish('unknown'); }
+    });
+  }
+  async function requestHomeScreenAdd(button) {
+    if (state.homeScreenPending) return;
+    if (typeof tg?.onEvent !== 'function' || typeof tg?.offEvent !== 'function' || typeof tg?.addToHomeScreen !== 'function') {
+      showToast(t('home_screen_unsupported'), true);
+      return;
+    }
+    state.homeScreenPending = true;
+    button.disabled = true;
+    const status = await checkHomeScreenStatus();
+    if (status !== 'missed') {
+      state.homeScreenPending = false;
+      button.disabled = false;
+      showToast(t(status === 'added' ? 'home_screen_already' : status === 'unsupported' ? 'home_screen_unsupported' : 'home_screen_unknown'), true);
+      return;
+    }
+    let received = false;
+    let timeout;
+    const stopListening = () => {
+      clearTimeout(timeout);
+      tg.offEvent('homeScreenAdded', onAdded);
+      state.homeScreenPending = false;
+      if (button.isConnected) button.disabled = false;
+    };
+    const onAdded = async () => {
+      if (received) return;
+      received = true;
+      stopListening();
+      showToast(t('home_screen_waiting'));
+      try {
+        const result = await api('/api/tasks/home-screen/complete', {
+          method: 'POST', body: JSON.stringify({ event: 'homeScreenAdded', statusBeforeAdd: status }),
+        });
+        await reloadData();
+        render();
+        showToast(result.awarded ? t('home_screen_awarded', { points: num(result.rewardPoints) }) : t('home_screen_duplicate'));
+      } catch (error) {
+        try { await reloadData(); render(); } catch (_) { /* retain the task explanation if refresh is unavailable */ }
+        showToast(error.message || t('home_screen_error'), true);
+      }
+    };
+    tg.onEvent('homeScreenAdded', onAdded);
+    timeout = setTimeout(() => {
+      if (received) return;
+      stopListening();
+      showToast(t('home_screen_no_event'), true);
+    }, 60000);
+    try {
+      showToast(t('home_screen_waiting'));
+      tg.addToHomeScreen();
+    } catch (_) {
+      stopListening();
+      showToast(t('home_screen_unsupported'), true);
+    }
+  }
   function renderTasks() {
     const tasks = state.data.tasks || [];
     pageContent.innerHTML = `<section class="page-heading"><span class="eyebrow">${escapeHTML(t('reward'))}</span><h1>${escapeHTML(t('tasks_title'))}</h1><p>${escapeHTML(t('tasks_desc'))}</p></section>
       ${tasks.length ? `<div class="task-list">${tasks.map((task) => {
         const submission = latestSubmission(task.id);
-        const locked = submission && ['pending', 'approved'].includes(submission.status);
+        const isHomeScreen = task.type === 'home_screen';
+        const homeCompleted = isHomeScreen && Boolean(task.completed);
+        const locked = homeCompleted || submission && ['pending', 'approved'].includes(submission.status);
         const status = submission ? submission.status === 'approved' ? t('task_approved') : submission.status === 'pending' ? t('task_pending') : t('task_rejected') : '';
-        return `<article class="task-card"><div class="task-card-top"><span class="task-icon">${task.type === 'follow_channel' ? icon('users') : icon('referral')}</span><span class="reward-pill">+${num(task.rewardPoints)} ${escapeHTML(t('points'))}</span></div>
-          <div class="task-type">${escapeHTML(task.type === 'follow_channel' ? t('task_follow') : t('task_social'))}</div><h2>${escapeHTML(task.title)}</h2><p>${escapeHTML(task.description || '')}</p>
-          <a class="secondary-button" href="${escapeHTML(task.actionUrl)}" target="_blank" rel="noopener noreferrer">${escapeHTML(t('open_task'))} ${icon('arrow')}</a>
-          ${submission ? `<div class="task-status status-${escapeHTML(submission.status)}">${escapeHTML(status)}</div>` : ''}
-          ${locked ? '' : `<form class="task-proof-form" data-task-proof="${escapeHTML(task.id)}"><label>${escapeHTML(t('proof'))}<input name="proof" required maxlength="500" value="" placeholder="https://…"></label><button class="primary-button compact" type="submit">${escapeHTML(t('submit_proof'))}</button></form>`}
+        return `<article class="task-card"><div class="task-card-top"><span class="task-icon">${isHomeScreen ? icon('plus') : task.type === 'follow_channel' ? icon('users') : icon('referral')}</span><span class="reward-pill">+${num(task.rewardPoints)} ${escapeHTML(t('points'))}</span></div>
+          <div class="task-type">${escapeHTML(isHomeScreen ? t('task_home_screen') : task.type === 'follow_channel' ? t('task_follow') : t('task_social'))}</div><h2>${escapeHTML(isHomeScreen ? t('home_screen_title') : task.title)}</h2><p>${escapeHTML(isHomeScreen ? t('home_screen_desc') : task.description || '')}</p>
+          ${isHomeScreen ? `<button class="secondary-button" type="button" data-home-screen-add ${homeCompleted ? 'disabled' : ''}>${escapeHTML(homeCompleted ? t('task_approved') : t('home_screen_add'))} ${icon('arrow')}</button><div class="hint-box home-screen-note">${escapeHTML(t('home_screen_wait'))}</div>` : `<a class="secondary-button" href="${escapeHTML(task.actionUrl)}" target="_blank" rel="noopener noreferrer">${escapeHTML(t('open_task'))} ${icon('arrow')}</a>`}
+          ${homeCompleted ? `<div class="task-status status-approved">${escapeHTML(t('task_approved'))}</div>` : submission && !isHomeScreen ? `<div class="task-status status-${escapeHTML(submission.status)}">${escapeHTML(status)}</div>` : ''}
+          ${isHomeScreen || locked ? '' : `<form class="task-proof-form" data-task-proof="${escapeHTML(task.id)}"><label>${escapeHTML(t('proof'))}<input name="proof" required maxlength="500" value="" placeholder="https://…"></label><button class="primary-button compact" type="submit">${escapeHTML(t('submit_proof'))}</button></form>`}
         </article>`;
       }).join('')}</div>` : `<div class="empty-card"><span class="empty-icon">${icon('check')}</span><strong>${escapeHTML(t('no_tasks'))}</strong></div>`}`;
+    $$('[data-home-screen-add]').forEach((button) => button.addEventListener('click', () => requestHomeScreenAdd(button)));
     $$('[data-task-proof]').forEach((form) => form.addEventListener('submit', async (event) => {
       event.preventDefault(); const button = $('button[type="submit"]', form); button.disabled = true;
       try {
@@ -398,7 +502,10 @@
   function adminTasksPanel() {
     const tasks = state.admin.tasks || [];
     const submissions = (state.admin.taskSubmissions || []).filter((item) => item.status === 'pending');
-    const taskForm = (task = null) => `<form class="admin-task-form ${task ? 'editing-task' : ''}" ${task ? `data-task-edit="${escapeHTML(task.id)}"` : 'id="adminTaskForm"'}>
+    const taskForm = (task = null) => task?.type === 'home_screen' ? `<form class="admin-task-form editing-task" data-task-edit="${escapeHTML(task.id)}"><div class="hint-box">${escapeHTML(t('home_screen_admin_note'))}</div>
+      <label>${escapeHTML(t('task_reward'))}<input name="rewardPoints" type="number" min="1" max="100000" required value="${Number(task.rewardPoints || 10)}"></label>
+      <label class="switch-row"><span>${escapeHTML(t('enabled'))}</span><input type="checkbox" name="enabled" ${task.enabled ? 'checked' : ''}><i></i></label>
+      <button class="primary-button compact" type="submit">${escapeHTML(t('save_task'))}</button></form>` : `<form class="admin-task-form ${task ? 'editing-task' : ''}" ${task ? `data-task-edit="${escapeHTML(task.id)}"` : 'id="adminTaskForm"'}>
       <label>${escapeHTML(t('task_title'))}<input name="title" required maxlength="80" value="${escapeHTML(task?.title || '')}"></label>
       <label>${escapeHTML(t('task_type'))}<select name="type"><option value="follow_channel" ${task?.type === 'follow_channel' ? 'selected' : ''}>${escapeHTML(t('channel_task'))}</option><option value="social_account" ${task?.type === 'social_account' ? 'selected' : ''}>${escapeHTML(t('social_task'))}</option></select></label>
       <label>${escapeHTML(t('task_description'))}<textarea name="description" maxlength="240" rows="2">${escapeHTML(task?.description || '')}</textarea></label>
@@ -408,7 +515,7 @@
       <button class="primary-button compact" type="submit">${escapeHTML(task ? t('save_task') : t('create_task'))}</button>
     </form>`;
     return `<section class="form-card"><div class="form-title"><div><span class="eyebrow">${escapeHTML(t('tasks'))}</span><h2>${escapeHTML(t('add_task'))}</h2></div></div>${taskForm()}</section>
-      <section class="section-block"><div class="section-heading"><div><span class="eyebrow">${escapeHTML(t('tasks'))}</span><h2>${escapeHTML(t('tab_tasks'))} · ${num(tasks.length)}</h2></div></div>${tasks.length ? `<div class="admin-task-list">${tasks.map((task) => `<article class="admin-task-card"><div class="task-card-top"><span class="task-type">${escapeHTML(task.type === 'follow_channel' ? t('task_follow') : t('task_social'))}</span><span class="reward-pill">+${num(task.rewardPoints)} ${escapeHTML(t('points'))}</span></div><h3>${escapeHTML(task.title)}</h3>${taskForm(task)}</article>`).join('')}</div>` : `<div class="empty-card slim"><p>${escapeHTML(t('empty'))}</p></div>`}</section>
+      <section class="section-block"><div class="section-heading"><div><span class="eyebrow">${escapeHTML(t('tasks'))}</span><h2>${escapeHTML(t('tab_tasks'))} · ${num(tasks.length)}</h2></div></div>${tasks.length ? `<div class="admin-task-list">${tasks.map((task) => `<article class="admin-task-card"><div class="task-card-top"><span class="task-type">${escapeHTML(task.type === 'home_screen' ? t('task_home_screen') : task.type === 'follow_channel' ? t('task_follow') : t('task_social'))}</span><span class="reward-pill">+${num(task.rewardPoints)} ${escapeHTML(t('points'))}</span></div><h3>${escapeHTML(task.type === 'home_screen' ? t('home_screen_title') : task.title)}</h3>${taskForm(task)}</article>`).join('')}</div>` : `<div class="empty-card slim"><p>${escapeHTML(t('empty'))}</p></div>`}</section>
       <section class="section-block"><div class="section-heading"><div><span class="eyebrow">${escapeHTML(t('submissions'))}</span><h2>${escapeHTML(t('submissions'))} · ${num(submissions.length)}</h2></div></div>${submissions.length ? `<div class="submission-list">${submissions.map((item) => `<article class="submission-card"><div class="submission-head"><strong>${escapeHTML(item.taskTitle)}</strong><span>${escapeHTML(item.displayName || item.userId)} · ${escapeHTML(item.username ? '@' + item.username : item.userId)}</span></div><a href="${/^https:\/\//i.test(item.proof) ? escapeHTML(item.proof) : '#'}" ${/^https:\/\//i.test(item.proof) ? 'target="_blank" rel="noopener noreferrer"' : ''}>${escapeHTML(item.proof)}</a><time>${escapeHTML(formatDate(item.createdAt))}</time><div class="review-actions"><input data-review-note="${escapeHTML(item.id)}" maxlength="160" placeholder="${escapeHTML(t('review_note'))}"><button class="approve-button" data-review="approved" data-submission="${escapeHTML(item.id)}">${escapeHTML(t('approve'))}</button><button class="reject-button" data-review="rejected" data-submission="${escapeHTML(item.id)}">${escapeHTML(t('reject'))}</button></div></article>`).join('')}</div>` : `<div class="empty-card slim"><p>${escapeHTML(t('no_submissions'))}</p></div>`}</section>`;
   }
   function adminSettingsPanel() {

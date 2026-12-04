@@ -49,3 +49,24 @@ test('a rejected durable write is rejected immediately and subsequent writes rem
   assert.equal(attempts, 2); // one startup commit plus one attempted application write
   assert.match(server.getPersistenceFailure().message, /fake Firestore outage/);
 });
+
+test('home-screen completion awards once and records a permanent completion and ledger entry', () => {
+  const state = emptyState();
+  state.tasks.push({ id: server.HOME_SCREEN_TASK_ID, type: 'home_screen', rewardPoints: 10, enabled: true, title: 'Shortcut' });
+  const identity = { id: '8349168441', firstName: 'Test', username: 'tester', photoUrl: '' };
+  const first = server.applyHomeScreenCompletion(state, identity);
+  assert.equal(first.result.awarded, true);
+  assert.equal(first.result.rewardPoints, 10);
+  assert.equal(first.state.users['8349168441'].points, 10);
+  assert.equal(first.state.pointsLedger.length, 1);
+  assert.equal(first.state.taskSubmissions[0].status, 'approved');
+  assert.equal(first.state.homeScreenCompletions[0].id, '8349168441');
+  assert.equal(first.state.homeScreenCompletions[0].sourceEvent, 'homeScreenAdded');
+
+  const duplicate = server.applyHomeScreenCompletion(first.state, identity);
+  assert.equal(duplicate.result.awarded, false);
+  assert.equal(duplicate.result.alreadyCompleted, true);
+  assert.equal(duplicate.state.users['8349168441'].points, 10);
+  assert.equal(duplicate.state.pointsLedger.length, 1);
+  assert.equal(duplicate.state.homeScreenCompletions.length, 1);
+});

@@ -361,6 +361,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .task-card h2 { margin: 5px 0; font-size: 15px; }
 .task-card > p { margin: 0 0 12px; color: var(--muted); font-size: 10px; line-height: 1.8; }
 .task-card > .secondary-button { width: 100%; }
+.task-card > .secondary-button:disabled { cursor: not-allowed; opacity: .58; }
+.home-screen-note { margin-top: 10px; font-size: 12px; line-height: 1.75; }
 .task-proof-form { display: grid; gap: 10px; margin-top: 13px; padding-top: 12px; border-top: 1px solid var(--line); }
 .task-proof-form label { display: grid; gap: 6px; color: var(--muted); font-size: 9px; }
 .task-proof-form input { width: 100%; padding: 10px 11px; border: 1px solid var(--line-strong); border-radius: 11px; background: var(--bg-raised); color: var(--text); font-size: 10px; }

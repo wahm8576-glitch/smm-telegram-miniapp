@@ -64,3 +64,33 @@ test('transaction commits separate records and operation IDs are idempotent', as
   assert.equal(replay.value, 'ok');
   assert.ok(firestore.store.has('_persistence/state'));
 });
+
+test('home-screen completion records persist by Telegram ID and reject duplicate IDs', async () => {
+  const firestore = new FakeFirestore();
+  const persistence = createFirestorePersistence({ firestore, env: { NODE_ENV: 'development' } });
+  const state = emptyState();
+  state.tasks.push({ id: 'home-screen-shortcut', type: 'home_screen', rewardPoints: 10, enabled: true });
+  state.homeScreenCompletions.push({ id: '8349168441', userId: '8349168441', taskId: 'home-screen-shortcut', rewardPoints: 10, sourceEvent: 'homeScreenAdded' });
+  await persistence.commit(state);
+  assert.ok(firestore.store.has('homeScreenCompletions/8349168441'));
+  const loaded = await persistence.load();
+  assert.equal(loaded.homeScreenCompletions.length, 1);
+  assert.equal(loaded.homeScreenCompletions[0].userId, '8349168441');
+  assert.equal(loaded.tasks[0].id, 'home-screen-shortcut');
+  const stale = structuredClone(loaded);
+  stale.homeScreenCompletions = [];
+  await persistence.commit(stale);
+  assert.equal((await persistence.load()).homeScreenCompletions.length, 1);
+  await persistence.transaction((current) => {
+    current.homeScreenCompletions[0].rewardPoints = 999;
+    return { state: current };
+  });
+  assert.equal((await persistence.load()).homeScreenCompletions[0].rewardPoints, 10);
+  assert.throws(() => validateImportState({
+    ...loaded,
+    homeScreenCompletions: [
+      { id: '8349168441', userId: '8349168441' },
+      { id: '8349168441', userId: '8349168441' },
+    ],
+  }), /duplicate stable ID in homeScreenCompletions/);
+});
