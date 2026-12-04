@@ -1,40 +1,45 @@
 <!doctype html>
-<html lang="ar" dir="rtl">
+<html lang="ar" dir="rtl" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#10162a">
-  <meta name="description" content="منصة خدمات التواصل الاجتماعي وإدارة الطلبات والنقاط">
-  <title>SMM Hub | خدمات التواصل</title>
+  <meta name="description" content="SMM WAHM — منصة إدارة خدمات التواصل والطلبات والرصيد والمهام">
+  <title>SMM WAHM | منصة الخدمات</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/styles.css">
   <script src="https://telegram.org/js/telegram-web-app.js?59"></script>
 </head>
 <body>
   <div class="app-shell">
     <header class="topbar">
-      <div class="brand-mark" aria-hidden="true"><span>✦</span></div>
-      <div class="brand-copy"><strong>SMM Hub</strong><small>منصة خدمات التواصل</small></div>
-      <div class="header-avatar" id="headerAvatar" aria-label="صورة الحساب">S</div>
+      <div class="brand-mark" aria-hidden="true"><span>W</span></div>
+      <div class="brand-copy"><strong>SMM WAHM</strong><small data-i18n="brand_subtitle">منصة الخدمات الذكية</small></div>
+      <div class="header-actions">
+        <button class="utility-button language-button" id="langToggle" type="button" aria-label="Change language">EN</button>
+        <button class="utility-button theme-button" id="themeToggle" type="button" aria-label="Toggle light and dark theme"><span id="themeIcon">☼</span></button>
+        <div class="header-avatar" id="headerAvatar" aria-label="صورة الحساب">W</div>
+      </div>
     </header>
 
     <main id="main" class="main-content">
       <section class="loading-card" id="loadingState">
         <span class="loader"></span>
-        <p>نجهّز مساحتك…</p>
+        <p data-i18n="loading">نجهّز مساحتك…</p>
       </section>
       <section class="notice-card hidden" id="gateState"></section>
       <div id="pageContent"></div>
     </main>
 
     <nav class="bottom-nav hidden" id="bottomNav" aria-label="التنقل الرئيسي">
-      <button class="nav-item active" data-page="home"><span class="nav-icon">⌂</span><span>الرئيسية</span></button>
-      <button class="nav-item" data-page="services"><span class="nav-icon">✦</span><span>الخدمات</span></button>
-      <button class="nav-item" data-page="orders"><span class="nav-icon">▤</span><span>طلباتي</span></button>
-      <button class="nav-item" data-page="profile"><span class="nav-icon">◉</span><span>حسابي</span></button>
-      <button class="nav-item hidden" data-page="admin" id="adminNav"><span class="nav-icon">⚙</span><span>الإدارة</span></button>
+      <button class="nav-item active" data-page="home"><span class="nav-icon">⌂</span><span data-i18n="nav_home">الرئيسية</span></button>
+      <button class="nav-item" data-page="services"><span class="nav-icon">✦</span><span data-i18n="nav_services">الخدمات</span></button>
+      <button class="nav-item" data-page="tasks"><span class="nav-icon">✓</span><span data-i18n="nav_tasks">المهام</span></button>
+      <button class="nav-item" data-page="orders"><span class="nav-icon">▤</span><span data-i18n="nav_orders">طلباتي</span></button>
+      <button class="nav-item" data-page="profile"><span class="nav-icon">◉</span><span data-i18n="nav_profile">حسابي</span></button>
+      <button class="nav-item hidden" data-page="admin" id="adminNav"><span class="nav-icon">⚙</span><span data-i18n="nav_admin">الإدارة</span></button>
     </nav>
   </div>
   <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>

@@ -12,5 +12,13 @@ services:
         value: production
       - key: TELEGRAM_BOT_TOKEN
         sync: false
+      - key: PROVIDER_SETTINGS_SECRET
+        sync: false
+      - key: TELEGRAM_WEBHOOK_SECRET
+        sync: false
+      - key: TELEGRAM_STARS_ENABLED
+        value: "false"
+      - key: TELEGRAM_BOT_USERNAME
+        value: UrlHackerBot
       - key: DATA_FILE
         value: ./data/store.json

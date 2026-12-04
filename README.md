@@ -1,6 +1,6 @@
-# SMM Hub Telegram Mini App
+# SMM WAHM Telegram Mini App
 
-A standalone Arabic, right-to-left Telegram Mini App for service categories, order submission and status tracking, editable display profiles, a points ledger, and admin operations restricted to Telegram user ID `8349168441`.
+A bilingual (Arabic/English) Telegram Mini App for one active service—TikTok comment likes—with user profiles, points, order tracking, admin-managed social tasks, referral tracking, and Telegram Stars top-ups. Admin access is restricted to Telegram ID `8349168441`.
 
 ## Run locally
 
@@ -9,20 +9,36 @@ npm install
 TELEGRAM_BOT_TOKEN='your bot token' npm start
 ```
 
-Open it through Telegram's Web App context. The backend verifies Telegram `initData` signatures and freshness on every protected API request. Without a bot token, protected APIs remain disabled; this is deliberate so the admin ID cannot be spoofed outside Telegram.
+Open the app through its Telegram Web App context. Protected API requests require signed, fresh Telegram `initData`; without a bot token, account and admin APIs intentionally remain disabled.
 
-## Render setup
+## Features in this review build
 
-Deploy this repository as a Node web service. Configure `TELEGRAM_BOT_TOKEN` with the token of the dedicated bot chosen for this Mini App. Add the Render URL to that bot's Mini App settings in BotFather. Do not reuse a token from an unrelated bot.
+- SMM WAHM branding, Arabic/English language toggle, and light/dark theme.
+- Profile editing, balance and activity statistics, order history, referral link, task submissions, and Telegram Stars package display.
+- The only customer-facing SMM service is TikTok comment likes. Other service categories are not exposed as active services.
+- Admin controls for the service name, provider service ID, point price, allowed quantity range, and enabled state; order statuses and point adjustments; social-task creation and review; and configurable Stars-to-points packages.
+- Provider URL and API key entry in the admin panel. The API key is encrypted before storage and is never returned by an API. This build does **not** send orders to a provider because the provider and its API protocol have not been supplied/confirmed.
+- Task rewards are added only after an admin approves a proof. TikTok account/channel membership is not automatically verified.
+- Order cost is reserved in points when a priced order is submitted; rejecting an order returns those points exactly once.
+- Stars invoices use Telegram's `XTR` currency. Points are credited only after a matching, verified Telegram successful-payment update reaches `/api/telegram/webhook`.
 
-## Current first-version behavior
+## Server configuration needed
 
-- Users can view/edit their display name and short bio; Telegram username/ID come from verified Telegram data.
-- Users can see catalog categories, submit orders with a URL and quantity, and track status.
-- The app does not connect to an SMM provider and does not charge or deduct points automatically.
-- The designated admin can add/disable services, update order states, and add/deduct user points with a reason.
-- Initially there are no sample/advertised services; the admin adds the real service definitions before users can order.
+Configure these values in the hosting service before relying on protected production data:
 
-## Storage
+- `TELEGRAM_BOT_TOKEN`: the bot token for this Mini App.
+- `PROVIDER_SETTINGS_SECRET`: a random secret with at least 16 characters. It is used to encrypt provider API keys at rest. Back up this value securely; changing it makes existing encrypted keys unreadable.
+- `TELEGRAM_WEBHOOK_SECRET`: a random webhook secret matching Telegram's secret-token character restrictions. Telegram Stars payment confirmation is disabled until this is set and payment updates reach this app's webhook.
+- `TELEGRAM_STARS_ENABLED`: keep this `false` until the payment webhook has been configured and verified; set it to `true` only after successful payment updates are reaching this app.
+- Optional `TELEGRAM_BOT_USERNAME`: defaults to `UrlHackerBot`, used to build referral links.
+- `DATA_FILE`: defaults to `./data/store.json`.
 
-The first version stores JSON in `DATA_FILE` (`./data/store.json` by default) with atomic file replacement. Render Free instances do not provide a durable disk across redeploys/restarts. For real customer/order data, attach a persistent disk or connect a database before relying on production data; database provisioning is intentionally not included in this free first deployment.
+Do not replace or reconfigure an existing bot webhook until the bot's current webhook and update-handling setup are checked. If another service already owns the bot webhook, that service must securely forward the needed payment updates or coordinate a shared update handler. Do not enable Stars or create invoices before this is tested. No webhook was changed as part of this code update.
+
+The provider panel accepts an HTTPS API URL and stores an encrypted API key. The provider's service ID is editable on the TikTok comment-likes service. The actual order adapter must be implemented only after the selected provider's API format is known; this review build does not make paid provider calls.
+
+## Storage and deployment
+
+The app currently uses atomic JSON-file writes. Render Free instances have ephemeral storage, so users, orders, points, referrals, tasks, and top-ups may be lost after a restart or redeploy unless a durable disk/database is configured. Do not use this storage setup for production balances or payments until durable storage and backup/restore are in place.
+
+This repository update is prepared for review only. It has not been deployed or pushed to the live public app.

@@ -8,33 +8,36 @@ const express = require('express');
 const app = express();
 const PORT = Number(process.env.PORT || 3000);
 const ADMIN_TELEGRAM_ID = '8349168441';
+const BOT_USERNAME = String(process.env.TELEGRAM_BOT_USERNAME || 'UrlHackerBot').replace(/^@/, '');
 const DATA_FILE = process.env.DATA_FILE || path.join(__dirname, 'data', 'store.json');
 const MAX_AUTH_AGE_SECONDS = 24 * 60 * 60;
-
+const FEATURED_SERVICE_ID = 'tiktok_comment_likes';
 const CATEGORIES = [
-  { id: 'followers', name: 'متابعون', icon: '◎', description: 'خدمات نمو الحسابات' },
-  { id: 'likes', name: 'إعجابات', icon: '♡', description: 'تفاعل المنشورات' },
-  { id: 'views', name: 'مشاهدات', icon: '▶', description: 'مشاهدات المحتوى' },
-  { id: 'comments', name: 'تعليقات', icon: '▤', description: 'تعليقات وتفاعل' },
-  { id: 'other', name: 'خدمات أخرى', icon: '✦', description: 'خدمات متنوعة' },
+  { id: 'comments', name: 'إعجابات تعليقات تيك توك', icon: '♡', description: 'إعجابات على تعليق في TikTok' },
 ];
 
 function emptyState() {
-  return { version: 1, users: {}, services: [], orders: [], pointsLedger: [] };
+  return { version: 2, users: {}, services: [], orders: [], pointsLedger: [], tasks: [], taskSubmissions: [], topupPackages: [], topups: [], settings: { provider: {} } };
 }
 
 function ensureStore() {
   fs.mkdirSync(path.dirname(DATA_FILE), { recursive: true });
-  if (!fs.existsSync(DATA_FILE)) fs.writeFileSync(DATA_FILE, JSON.stringify(emptyState(), null, 2));
+  if (!fs.existsSync(DATA_FILE)) fs.writeFileSync(DATA_FILE, JSON.stringify(emptyState(), null, 2), { mode: 0o600 });
   try {
     const loaded = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
     return {
       ...emptyState(),
       ...loaded,
+      version: 2,
       users: loaded.users && typeof loaded.users === 'object' ? loaded.users : {},
       services: Array.isArray(loaded.services) ? loaded.services : [],
       orders: Array.isArray(loaded.orders) ? loaded.orders : [],
       pointsLedger: Array.isArray(loaded.pointsLedger) ? loaded.pointsLedger : [],
+      tasks: Array.isArray(loaded.tasks) ? loaded.tasks : [],
+      taskSubmissions: Array.isArray(loaded.taskSubmissions) ? loaded.taskSubmissions : [],
+      topupPackages: Array.isArray(loaded.topupPackages) ? loaded.topupPackages : [],
+      topups: Array.isArray(loaded.topups) ? loaded.topups : [],
+      settings: { ...(loaded.settings && typeof loaded.settings === 'object' ? loaded.settings : {}), provider: loaded.settings?.provider && typeof loaded.settings.provider === 'object' ? loaded.settings.provider : {} },
     };
   } catch (error) {
     console.error('Could not read app data:', error.message);
@@ -51,6 +54,45 @@ function persist() {
   fs.renameSync(tmp, DATA_FILE);
 }
 
+function makeId(prefix) { return `${prefix}_${crypto.randomBytes(8).toString('hex')}`; }
+function cleanText(value, maxLength) { return String(value || '').trim().slice(0, maxLength); }
+function isHttpsUrl(value) {
+  try { const url = new URL(value); return url.protocol === 'https:' && !url.username && !url.password; }
+  catch (_) { return false; }
+}
+function nowIso() { return new Date().toISOString(); }
+
+function ensureFeaturedService() {
+  let featured = store.services.find((item) => item.id === FEATURED_SERVICE_ID);
+  if (!featured) {
+    featured = {
+      id: FEATURED_SERVICE_ID,
+      name: 'إعجابات على تعليقات تيك توك',
+      category: 'comments',
+      description: 'أرسل رابط التعليق المطلوب. يُراجع الطلب قبل التنفيذ.',
+      providerServiceId: '',
+      pricePointsPerThousand: 0,
+      minQuantity: 1,
+      maxQuantity: 1000,
+      enabled: true,
+      createdAt: nowIso(),
+      updatedAt: nowIso(),
+    };
+    store.services.push(featured);
+  }
+  store.services = store.services.map((service) => ({
+    providerServiceId: '',
+    pricePointsPerThousand: 0,
+    minQuantity: 1,
+    maxQuantity: 1000,
+    ...service,
+    enabled: service.id === FEATURED_SERVICE_ID ? Boolean(service.enabled) : false,
+  }));
+  if (store.services.some((service) => service.id === FEATURED_SERVICE_ID && !Object.hasOwn(service, 'enabled'))) featured.enabled = true;
+  persist();
+}
+ensureFeaturedService();
+
 app.disable('x-powered-by');
 app.use(express.json({ limit: '32kb' }));
 app.use((req, res, next) => {
@@ -64,24 +106,16 @@ app.use((req, res, next) => {
 function verifyInitData(initData) {
   const botToken = process.env.TELEGRAM_BOT_TOKEN;
   if (!botToken) {
-    const error = new Error('إعداد التحقق من Telegram غير مكتمل.');
-    error.status = 503;
-    throw error;
+    const error = new Error('إعداد التحقق من Telegram غير مكتمل.'); error.status = 503; throw error;
   }
   if (typeof initData !== 'string' || initData.length < 10 || initData.length > 10000) {
-    const error = new Error('افتح التطبيق من Telegram لإتمام التحقق.');
-    error.status = 401;
-    throw error;
+    const error = new Error('افتح التطبيق من Telegram لإتمام التحقق.'); error.status = 401; throw error;
   }
-
   const params = new URLSearchParams(initData);
   const receivedHash = params.get('hash');
   if (!receivedHash || !/^[a-f0-9]{64}$/i.test(receivedHash)) {
-    const error = new Error('تعذر التحقق من جلسة Telegram.');
-    error.status = 401;
-    throw error;
+    const error = new Error('تعذر التحقق من جلسة Telegram.'); error.status = 401; throw error;
   }
-
   const dataCheckString = [...params.entries()]
     .filter(([key]) => key !== 'hash')
     .sort(([a], [b]) => a.localeCompare(b))
@@ -92,25 +126,17 @@ function verifyInitData(initData) {
   const expected = Buffer.from(expectedHash, 'hex');
   const received = Buffer.from(receivedHash, 'hex');
   if (expected.length !== received.length || !crypto.timingSafeEqual(expected, received)) {
-    const error = new Error('تعذر التحقق من جلسة Telegram.');
-    error.status = 401;
-    throw error;
+    const error = new Error('تعذر التحقق من جلسة Telegram.'); error.status = 401; throw error;
   }
-
   const authDate = Number(params.get('auth_date'));
   const now = Math.floor(Date.now() / 1000);
   if (!Number.isFinite(authDate) || authDate > now + 60 || now - authDate > MAX_AUTH_AGE_SECONDS) {
-    const error = new Error('انتهت صلاحية جلسة Telegram. أعد فتح التطبيق.');
-    error.status = 401;
-    throw error;
+    const error = new Error('انتهت صلاحية جلسة Telegram. أعد فتح التطبيق.'); error.status = 401; throw error;
   }
-
   let user;
   try { user = JSON.parse(params.get('user') || '{}'); } catch (_) { user = null; }
   if (!user || !/^\d+$/.test(String(user.id || ''))) {
-    const error = new Error('بيانات مستخدم Telegram غير صالحة.');
-    error.status = 401;
-    throw error;
+    const error = new Error('بيانات مستخدم Telegram غير صالحة.'); error.status = 401; throw error;
   }
   return {
     id: String(user.id),
@@ -118,6 +144,7 @@ function verifyInitData(initData) {
     lastName: String(user.last_name || '').slice(0, 64),
     username: String(user.username || '').slice(0, 64),
     photoUrl: String(user.photo_url || '').slice(0, 500),
+    startParam: cleanText(params.get('start_param'), 100),
   };
 }
 
@@ -127,25 +154,17 @@ function requireTelegram(req, res, next) {
     const match = authorization.match(/^tma\s+(.+)$/i);
     req.telegramUser = verifyInitData(match ? match[1] : '');
     next();
-  } catch (error) {
-    res.status(error.status || 401).json({ error: error.message || 'تعذر التحقق من المستخدم.' });
-  }
+  } catch (error) { res.status(error.status || 401).json({ error: error.message || 'تعذر التحقق من المستخدم.' }); }
 }
-
 function requireAdmin(req, res, next) {
-  if (!req.telegramUser || req.telegramUser.id !== ADMIN_TELEGRAM_ID) {
-    return res.status(403).json({ error: 'هذه الصفحة مخصصة للإدارة.' });
-  }
+  if (!req.telegramUser || req.telegramUser.id !== ADMIN_TELEGRAM_ID) return res.status(403).json({ error: 'هذه الصفحة مخصصة للإدارة.' });
   next();
 }
-
-function makeId(prefix) {
-  return `${prefix}_${crypto.randomBytes(8).toString('hex')}`;
-}
-
 function upsertUser(identity) {
   let user = store.users[identity.id];
   if (!user) {
+    const referral = identity.startParam.match(/^ref_(\d{1,24})$/);
+    const referrerId = referral && referral[1] !== identity.id && store.users[referral[1]] ? referral[1] : '';
     user = {
       telegramId: identity.id,
       displayName: [identity.firstName, identity.lastName].filter(Boolean).join(' ') || 'مستخدم Telegram',
@@ -153,46 +172,132 @@ function upsertUser(identity) {
       photoUrl: identity.photoUrl,
       bio: '',
       points: 0,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
+      referrerId,
+      createdAt: nowIso(),
+      updatedAt: nowIso(),
     };
     store.users[identity.id] = user;
     persist();
   } else {
     user.username = identity.username;
     user.photoUrl = identity.photoUrl;
-    user.updatedAt = new Date().toISOString();
+    user.updatedAt = nowIso();
+    persist();
   }
   return user;
 }
-
+function publicService(service) {
+  return {
+    id: service.id, name: service.name, category: service.category, description: service.description,
+    pricePointsPerThousand: Number(service.pricePointsPerThousand || 0),
+    minQuantity: Number(service.minQuantity || 1), maxQuantity: Number(service.maxQuantity || 1000),
+    configured: Boolean(service.providerServiceId && store.settings.provider && store.settings.provider.baseUrl && store.settings.provider.apiKeyCiphertext),
+  };
+}
 function orderForClient(order) {
   const service = store.services.find((item) => item.id === order.serviceId);
   return { ...order, serviceName: service ? service.name : order.serviceName || 'خدمة محذوفة' };
 }
-
-function cleanText(value, maxLength) {
-  return String(value || '').trim().slice(0, maxLength);
+function publicTask(task) {
+  return { id: task.id, title: task.title, description: task.description, type: task.type, actionUrl: task.actionUrl, rewardPoints: task.rewardPoints };
+}
+function publicPackage(item) { return { id: item.id, title: item.title, stars: item.stars, points: item.points }; }
+function sortedNewest(list, limit = 100) { return list.slice().sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || ''))).slice(0, limit); }
+function userStats(userId) {
+  const orders = store.orders.filter((item) => item.userId === userId);
+  const referrals = Object.values(store.users).filter((item) => item.referrerId === userId).length;
+  const submissions = store.taskSubmissions.filter((item) => item.userId === userId);
+  const approvedTasks = submissions.filter((item) => item.status === 'approved').length;
+  const totalEarned = store.pointsLedger.filter((item) => item.userId === userId && item.amount > 0).reduce((sum, item) => sum + item.amount, 0);
+  return {
+    totalOrders: orders.length,
+    pendingOrders: orders.filter((item) => item.status === 'pending' || item.status === 'processing').length,
+    completedOrders: orders.filter((item) => item.status === 'completed').length,
+    approvedTasks,
+    pendingTasks: submissions.filter((item) => item.status === 'pending').length,
+    referrals,
+    totalEarned,
+  };
+}
+function providerEncryptionKey() {
+  const secret = process.env.PROVIDER_SETTINGS_SECRET;
+  if (!secret || secret.length < 16) return null;
+  return crypto.createHash('sha256').update(secret).digest();
+}
+function encryptSecret(value) {
+  const key = providerEncryptionKey();
+  if (!key) throw new Error('يلزم إعداد PROVIDER_SETTINGS_SECRET في بيئة الخادم قبل حفظ مفتاح المزوّد.');
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+  const ciphertext = Buffer.concat([cipher.update(value, 'utf8'), cipher.final()]);
+  return `v1.${iv.toString('base64url')}.${cipher.getAuthTag().toString('base64url')}.${ciphertext.toString('base64url')}`;
+}
+function providerSettingsForAdmin() {
+  const provider = store.settings.provider || {};
+  return {
+    baseUrl: provider.baseUrl || '',
+    keyConfigured: Boolean(provider.apiKeyCiphertext),
+    encryptionReady: Boolean(providerEncryptionKey()),
+    updatedAt: provider.updatedAt || '',
+  };
+}
+async function telegramApi(method, payload) {
+  const token = process.env.TELEGRAM_BOT_TOKEN;
+  if (!token) throw new Error('إعداد Telegram Bot Token غير مكتمل.');
+  const response = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok || !result.ok) throw new Error(result.description || `فشل اتصال Telegram (${response.status}).`);
+  return result.result;
+}
+function addPoints(userId, amount, note, adminId = 'system') {
+  const user = store.users[userId];
+  if (!user) throw new Error('المستخدم غير موجود.');
+  user.points = Number(user.points || 0) + amount;
+  user.updatedAt = nowIso();
+  const entry = { id: makeId('pts'), userId, amount, note: cleanText(note, 120), createdAt: nowIso(), adminId };
+  store.pointsLedger.push(entry);
+  return entry;
+}
+function findTopupByPayload(payload) { return store.topups.find((item) => item.id === String(payload || '')); }
+function validatePayment(payment, fromId, topup) {
+  return Boolean(topup && topup.userId === String(fromId) && topup.stars === Number(payment.total_amount) && payment.currency === 'XTR');
+}
+function creditTopup(topup, payment) {
+  if (!topup || topup.status === 'paid') return false;
+  if (!validatePayment(payment, payment.fromId, topup)) return false;
+  topup.status = 'paid';
+  topup.paidAt = nowIso();
+  topup.telegramChargeId = cleanText(payment.telegram_payment_charge_id, 120);
+  addPoints(topup.userId, topup.points, `شحن ${topup.points} نقطة عبر Telegram Stars`, 'telegram-stars');
+  persist();
+  return true;
 }
 
 app.get('/healthz', (_req, res) => res.json({ ok: true }));
 
 app.get('/api/bootstrap', requireTelegram, (req, res) => {
   const user = upsertUser(req.telegramUser);
+  const userOrders = sortedNewest(store.orders.filter((item) => item.userId === req.telegramUser.id), 200).map(orderForClient);
+  const userSubmissions = sortedNewest(store.taskSubmissions.filter((item) => item.userId === req.telegramUser.id), 100);
   res.json({
     me: {
-      telegramId: user.telegramId,
-      displayName: user.displayName,
-      username: user.username,
-      photoUrl: user.photoUrl,
-      bio: user.bio,
-      points: user.points,
+      telegramId: user.telegramId, displayName: user.displayName, username: user.username, photoUrl: user.photoUrl,
+      bio: user.bio, points: Number(user.points || 0), stats: userStats(req.telegramUser.id),
+      referralCode: `ref_${user.telegramId}`,
+      referralLink: `https://t.me/${BOT_USERNAME}?startapp=ref_${user.telegramId}`,
     },
     isAdmin: req.telegramUser.id === ADMIN_TELEGRAM_ID,
+    topupsEnabled: process.env.TELEGRAM_STARS_ENABLED === 'true' && Boolean(process.env.TELEGRAM_WEBHOOK_SECRET && process.env.TELEGRAM_BOT_TOKEN),
     categories: CATEGORIES,
-    services: store.services.filter((item) => item.enabled),
-    orders: store.orders.filter((item) => item.userId === req.telegramUser.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map(orderForClient),
-    pointsHistory: store.pointsLedger.filter((item) => item.userId === req.telegramUser.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 30),
+    services: store.services.filter((item) => item.enabled && item.id === FEATURED_SERVICE_ID).map(publicService),
+    orders: userOrders,
+    pointsHistory: sortedNewest(store.pointsLedger.filter((item) => item.userId === req.telegramUser.id), 50),
+    tasks: store.tasks.filter((task) => task.enabled).map(publicTask),
+    mySubmissions: userSubmissions,
+    topupPackages: store.topupPackages.filter((item) => item.enabled).map(publicPackage),
+    myTopups: sortedNewest(store.topups.filter((item) => item.userId === req.telegramUser.id), 20).map(({ id, stars, points, status, createdAt, paidAt }) => ({ id, stars, points, status, createdAt, paidAt })),
   });
 });
 
@@ -203,59 +308,145 @@ app.put('/api/profile', requireTelegram, (req, res) => {
   const user = upsertUser(req.telegramUser);
   user.displayName = displayName;
   user.bio = bio;
-  user.updatedAt = new Date().toISOString();
+  user.updatedAt = nowIso();
   persist();
   res.json({ ok: true, displayName: user.displayName, bio: user.bio });
 });
 
 app.post('/api/orders', requireTelegram, (req, res) => {
   const serviceId = cleanText(req.body && req.body.serviceId, 80);
-  const service = store.services.find((item) => item.id === serviceId && item.enabled);
+  const service = store.services.find((item) => item.id === serviceId && item.enabled && item.id === FEATURED_SERVICE_ID);
   if (!service) return res.status(400).json({ error: 'الخدمة غير متاحة حاليًا.' });
   const target = cleanText(req.body && req.body.target, 500);
   const quantity = Number(req.body && req.body.quantity);
-  if (!/^https:\/\//i.test(target)) return res.status(400).json({ error: 'أدخل رابطًا يبدأ بـ https://.' });
-  if (!Number.isInteger(quantity) || quantity < 1 || quantity > 1000000) return res.status(400).json({ error: 'الكمية يجب أن تكون رقمًا صحيحًا بين 1 و1,000,000.' });
+  if (!isHttpsUrl(target)) return res.status(400).json({ error: 'أدخل رابطًا آمنًا يبدأ بـ https://.' });
+  if (!Number.isInteger(quantity) || quantity < service.minQuantity || quantity > service.maxQuantity) return res.status(400).json({ error: `الكمية يجب أن تكون بين ${service.minQuantity} و${service.maxQuantity}.` });
+  const price = Number(service.pricePointsPerThousand || 0);
+  if (!Number.isFinite(price) || price <= 0) return res.status(409).json({ error: 'الخدمة لم تُسعّر بعد. راجع الإدارة قبل إرسال الطلب.' });
+  const costPoints = Math.max(1, Math.ceil(quantity * price / 1000));
   const user = upsertUser(req.telegramUser);
+  if (Number(user.points || 0) < costPoints) return res.status(400).json({ error: `رصيدك غير كافٍ. تحتاج ${costPoints} نقطة لإرسال هذا الطلب.` });
+  user.points -= costPoints;
   const order = {
-    id: makeId('ord'),
-    userId: req.telegramUser.id,
-    displayName: user.displayName,
-    username: user.username,
-    serviceId: service.id,
-    serviceName: service.name,
-    category: service.category,
-    target,
-    quantity,
-    status: 'pending',
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
+    id: makeId('ord'), userId: req.telegramUser.id, displayName: user.displayName, username: user.username,
+    serviceId: service.id, serviceName: service.name, category: service.category, target, quantity, costPoints,
+    status: 'pending', refundedAt: '', createdAt: nowIso(), updatedAt: nowIso(),
   };
   store.orders.push(order);
+  store.pointsLedger.push({ id: makeId('pts'), userId: req.telegramUser.id, amount: -costPoints, note: `حجز رصيد للطلب ${order.id.slice(-8).toUpperCase()}`, createdAt: nowIso(), adminId: 'order' });
   persist();
-  res.status(201).json({ ok: true, order: orderForClient(order) });
+  res.status(201).json({ ok: true, order: orderForClient(order), balance: user.points });
+});
+
+app.post('/api/tasks/:id/submit', requireTelegram, (req, res) => {
+  const task = store.tasks.find((item) => item.id === req.params.id && item.enabled);
+  if (!task) return res.status(404).json({ error: 'المهمة غير متاحة.' });
+  const proof = cleanText(req.body && req.body.proof, 500);
+  if (proof.length < 4) return res.status(400).json({ error: 'أضف رابطًا أو وصفًا مختصرًا لإثبات إتمام المهمة.' });
+  const existing = store.taskSubmissions.find((item) => item.taskId === task.id && item.userId === req.telegramUser.id && ['pending', 'approved'].includes(item.status));
+  if (existing) return res.status(409).json({ error: existing.status === 'approved' ? 'سبق اعتماد هذه المهمة لحسابك.' : 'طلبك قيد المراجعة بالفعل.' });
+  const user = upsertUser(req.telegramUser);
+  const submission = {
+    id: makeId('sub'), taskId: task.id, taskTitle: task.title, userId: user.telegramId,
+    displayName: user.displayName, username: user.username, proof, status: 'pending',
+    createdAt: nowIso(), updatedAt: nowIso(), reviewedAt: '', reviewNote: '',
+  };
+  store.taskSubmissions.push(submission);
+  persist();
+  res.status(201).json({ ok: true, submission });
+});
+
+app.post('/api/topups', requireTelegram, async (req, res) => {
+  const selected = store.topupPackages.find((item) => item.id === cleanText(req.body && req.body.packageId, 80) && item.enabled);
+  if (!selected) return res.status(400).json({ error: 'باقة الشحن غير متاحة.' });
+  if (process.env.TELEGRAM_STARS_ENABLED !== 'true' || !process.env.TELEGRAM_WEBHOOK_SECRET) return res.status(503).json({ error: 'شحن Stars غير مفعّل بعد؛ يلزم تجهيز تأكيد الدفع من البوت أولًا.' });
+  if (!process.env.TELEGRAM_BOT_TOKEN) return res.status(503).json({ error: 'شحن النجوم يحتاج ربط البوت بخادم Telegram أولًا.' });
+  const topup = {
+    id: makeId('topup'), userId: req.telegramUser.id, packageId: selected.id,
+    stars: Number(selected.stars), points: Number(selected.points), status: 'pending', createdAt: nowIso(),
+    invoiceUrl: '', paidAt: '', telegramChargeId: '',
+  };
+  store.topups.push(topup);
+  persist();
+  try {
+    const invoiceUrl = await telegramApi('createInvoiceLink', {
+      title: cleanText(selected.title, 32) || 'شحن رصيد SMM WAHM',
+      description: `${selected.points} نقطة في SMM WAHM`,
+      payload: topup.id,
+      currency: 'XTR',
+      prices: [{ label: `${selected.points} نقطة`, amount: topup.stars }],
+    });
+    topup.invoiceUrl = invoiceUrl;
+    persist();
+    res.status(201).json({ ok: true, invoiceUrl, topupId: topup.id });
+  } catch (error) {
+    topup.status = 'failed';
+    topup.failureReason = cleanText(error.message, 160);
+    persist();
+    res.status(502).json({ error: 'تعذر إنشاء فاتورة النجوم. تحقق من إعداد البوت ثم حاول مجددًا.' });
+  }
+});
+
+app.post('/api/telegram/webhook', async (req, res) => {
+  const configuredSecret = process.env.TELEGRAM_WEBHOOK_SECRET;
+  const suppliedSecret = req.get('x-telegram-bot-api-secret-token') || '';
+  if (!configuredSecret || suppliedSecret !== configuredSecret) return res.status(401).json({ ok: false });
+  const update = req.body || {};
+  try {
+    if (update.pre_checkout_query) {
+      const query = update.pre_checkout_query;
+      const topup = findTopupByPayload(query.invoice_payload);
+      const valid = Boolean(topup && topup.status === 'pending' && topup.userId === String(query.from && query.from.id) && topup.stars === Number(query.total_amount) && query.currency === 'XTR');
+      await telegramApi('answerPreCheckoutQuery', {
+        pre_checkout_query_id: query.id,
+        ok: valid,
+        ...(valid ? {} : { error_message: 'الفاتورة غير صالحة أو انتهت صلاحيتها. أعد المحاولة من داخل التطبيق.' }),
+      });
+    }
+    const payment = update.message && update.message.successful_payment;
+    if (payment) {
+      const topup = findTopupByPayload(payment.invoice_payload);
+      const fromId = String(update.message.from && update.message.from.id || '');
+      const normalized = { ...payment, fromId };
+      if (!validatePayment(normalized, fromId, topup)) return res.status(400).json({ ok: false });
+      if (topup.status !== 'paid' && !creditTopup(topup, normalized)) return res.status(400).json({ ok: false });
+    }
+    res.json({ ok: true });
+  } catch (error) {
+    console.error('Telegram webhook processing failed:', error.message);
+    res.status(500).json({ ok: false });
+  }
 });
 
 app.get('/api/admin/dashboard', requireTelegram, requireAdmin, (_req, res) => {
-  const users = Object.values(store.users)
-    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-    .slice(0, 100)
-    .map(({ telegramId, displayName, username, points, updatedAt }) => ({ telegramId, displayName, username, points, updatedAt }));
+  const users = sortedNewest(Object.values(store.users).map((user) => ({
+    telegramId: user.telegramId, displayName: user.displayName, username: user.username, points: user.points, updatedAt: user.updatedAt,
+  })), 100);
   res.json({
     services: store.services,
-    orders: store.orders.slice().sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map(orderForClient),
+    orders: sortedNewest(store.orders, 300).map(orderForClient),
     users,
+    tasks: store.tasks,
+    taskSubmissions: sortedNewest(store.taskSubmissions, 250),
+    topupPackages: store.topupPackages,
+    topups: sortedNewest(store.topups, 100).map(({ id, userId, stars, points, status, createdAt, paidAt }) => ({ id, userId, stars, points, status, createdAt, paidAt })),
+    providerSettings: providerSettingsForAdmin(),
     pendingCount: store.orders.filter((item) => item.status === 'pending').length,
+    pendingTaskCount: store.taskSubmissions.filter((item) => item.status === 'pending').length,
+    pendingTopupCount: store.topups.filter((item) => item.status === 'pending').length,
     totalUsers: Object.keys(store.users).length,
   });
 });
 
 app.post('/api/admin/services', requireTelegram, requireAdmin, (req, res) => {
   const name = cleanText(req.body && req.body.name, 80);
-  const category = cleanText(req.body && req.body.category, 40);
   const description = cleanText(req.body && req.body.description, 240);
-  if (!name || !CATEGORIES.some((item) => item.id === category)) return res.status(400).json({ error: 'أدخل اسم الخدمة واختر قسمًا صحيحًا.' });
-  const service = { id: makeId('svc'), name, category, description, enabled: true, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
+  if (!name) return res.status(400).json({ error: 'اكتب اسم الخدمة.' });
+  const service = {
+    id: makeId('svc'), name, category: 'comments', description, providerServiceId: '',
+    pricePointsPerThousand: 0, minQuantity: 1, maxQuantity: 1000, enabled: false,
+    createdAt: nowIso(), updatedAt: nowIso(),
+  };
   store.services.push(service);
   persist();
   res.status(201).json({ ok: true, service });
@@ -265,24 +456,57 @@ app.put('/api/admin/services/:id', requireTelegram, requireAdmin, (req, res) => 
   const service = store.services.find((item) => item.id === req.params.id);
   if (!service) return res.status(404).json({ error: 'الخدمة غير موجودة.' });
   const name = cleanText(req.body && req.body.name, 80);
-  const category = cleanText(req.body && req.body.category, 40);
-  if (!name || !CATEGORIES.some((item) => item.id === category)) return res.status(400).json({ error: 'أدخل اسم الخدمة واختر قسمًا صحيحًا.' });
+  const description = cleanText(req.body && req.body.description, 240);
+  const providerServiceId = cleanText(req.body && req.body.providerServiceId, 100);
+  const price = Number(req.body && req.body.pricePointsPerThousand);
+  const minQuantity = Number(req.body && req.body.minQuantity);
+  const maxQuantity = Number(req.body && req.body.maxQuantity);
+  if (!name) return res.status(400).json({ error: 'اكتب اسم الخدمة.' });
+  if (!Number.isInteger(price) || price < 0 || price > 1000000) return res.status(400).json({ error: 'سعر النقاط لكل ألف يجب أن يكون عددًا صحيحًا غير سالب.' });
+  if (!Number.isInteger(minQuantity) || !Number.isInteger(maxQuantity) || minQuantity < 1 || maxQuantity < minQuantity || maxQuantity > 1000000) return res.status(400).json({ error: 'نطاق الكمية غير صالح.' });
   service.name = name;
-  service.category = category;
-  service.description = cleanText(req.body && req.body.description, 240);
-  service.enabled = Boolean(req.body && req.body.enabled);
-  service.updatedAt = new Date().toISOString();
+  service.category = 'comments';
+  service.description = description;
+  service.providerServiceId = providerServiceId;
+  service.pricePointsPerThousand = price;
+  service.minQuantity = minQuantity;
+  service.maxQuantity = maxQuantity;
+  service.enabled = service.id === FEATURED_SERVICE_ID ? Boolean(req.body && req.body.enabled) : false;
+  service.updatedAt = nowIso();
   persist();
   res.json({ ok: true, service });
 });
 
-app.patch('/api/admin/orders/:id', requireTelegram, requireAdmin, (req, res) => {
+app.post('/api/admin/provider', requireTelegram, requireAdmin, (req, res) => {
+  const baseUrl = cleanText(req.body && req.body.baseUrl, 500).replace(/\/$/, '');
+  const apiKey = cleanText(req.body && req.body.apiKey, 1000);
+  if (baseUrl && !isHttpsUrl(baseUrl)) return res.status(400).json({ error: 'رابط المزوّد يجب أن يكون HTTPS صالحًا.' });
+  if (apiKey) {
+    try { store.settings.provider.apiKeyCiphertext = encryptSecret(apiKey); }
+    catch (error) { return res.status(503).json({ error: error.message }); }
+  }
+  store.settings.provider.baseUrl = baseUrl;
+  store.settings.provider.updatedAt = nowIso();
+  persist();
+  res.json({ ok: true, providerSettings: providerSettingsForAdmin() });
+});
+
+app.post('/api/admin/orders/:id/status', requireTelegram, requireAdmin, (req, res) => {
   const order = store.orders.find((item) => item.id === req.params.id);
   if (!order) return res.status(404).json({ error: 'الطلب غير موجود.' });
   const status = cleanText(req.body && req.body.status, 30);
   if (!['pending', 'processing', 'completed', 'rejected'].includes(status)) return res.status(400).json({ error: 'حالة الطلب غير صالحة.' });
+  if (order.refundedAt && status !== 'rejected') return res.status(409).json({ error: 'تم استرداد رصيد هذا الطلب؛ لا يمكن إعادة فتحه.' });
+  const wasRejected = order.status === 'rejected';
   order.status = status;
-  order.updatedAt = new Date().toISOString();
+  order.updatedAt = nowIso();
+  if (status === 'rejected' && !wasRejected && !order.refundedAt && Number(order.costPoints || 0) > 0) {
+    const user = store.users[order.userId];
+    if (user) {
+      addPoints(order.userId, Number(order.costPoints), `استرداد رصيد الطلب ${order.id.slice(-8).toUpperCase()}`, req.telegramUser.id);
+      order.refundedAt = nowIso();
+    }
+  }
   persist();
   res.json({ ok: true, order: orderForClient(order) });
 });
@@ -296,25 +520,97 @@ app.post('/api/admin/points', requireTelegram, requireAdmin, (req, res) => {
   if (!note) return res.status(400).json({ error: 'اكتب سبب التعديل.' });
   let user = store.users[userId];
   if (!user) {
-    user = { telegramId: userId, displayName: 'مستخدم جديد', username: '', photoUrl: '', bio: '', points: 0, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
+    user = { telegramId: userId, displayName: 'مستخدم جديد', username: '', photoUrl: '', bio: '', points: 0, referrerId: '', createdAt: nowIso(), updatedAt: nowIso() };
     store.users[userId] = user;
   }
-  if (user.points + amount < 0) return res.status(400).json({ error: 'لا يمكن أن يصبح الرصيد أقل من صفر.' });
-  user.points += amount;
-  user.updatedAt = new Date().toISOString();
-  const entry = { id: makeId('pts'), userId, amount, note, createdAt: new Date().toISOString(), adminId: req.telegramUser.id };
-  store.pointsLedger.push(entry);
+  if (Number(user.points || 0) + amount < 0) return res.status(400).json({ error: 'لا يمكن أن يصبح الرصيد أقل من صفر.' });
+  const entry = addPoints(userId, amount, note, req.telegramUser.id);
   persist();
-  res.json({ ok: true, balance: user.points, entry });
+  res.json({ ok: true, balance: store.users[userId].points, entry });
+});
+
+app.post('/api/admin/tasks', requireTelegram, requireAdmin, (req, res) => {
+  const title = cleanText(req.body && req.body.title, 80);
+  const description = cleanText(req.body && req.body.description, 240);
+  const actionUrl = cleanText(req.body && req.body.actionUrl, 500);
+  const type = cleanText(req.body && req.body.type, 30);
+  const rewardPoints = Number(req.body && req.body.rewardPoints);
+  if (!title || !['follow_channel', 'social_account'].includes(type) || !isHttpsUrl(actionUrl)) return res.status(400).json({ error: 'أدخل عنوان المهمة ونوعها ورابط HTTPS صالحًا.' });
+  if (!Number.isInteger(rewardPoints) || rewardPoints < 1 || rewardPoints > 100000) return res.status(400).json({ error: 'مكافأة المهمة يجب أن تكون من 1 إلى 100,000 نقطة.' });
+  const task = { id: makeId('task'), title, description, actionUrl, type, rewardPoints, enabled: true, createdAt: nowIso(), updatedAt: nowIso() };
+  store.tasks.push(task);
+  persist();
+  res.status(201).json({ ok: true, task });
+});
+
+app.put('/api/admin/tasks/:id', requireTelegram, requireAdmin, (req, res) => {
+  const task = store.tasks.find((item) => item.id === req.params.id);
+  if (!task) return res.status(404).json({ error: 'المهمة غير موجودة.' });
+  const title = cleanText(req.body && req.body.title, 80);
+  const description = cleanText(req.body && req.body.description, 240);
+  const actionUrl = cleanText(req.body && req.body.actionUrl, 500);
+  const type = cleanText(req.body && req.body.type, 30);
+  const rewardPoints = Number(req.body && req.body.rewardPoints);
+  if (!title || !['follow_channel', 'social_account'].includes(type) || !isHttpsUrl(actionUrl)) return res.status(400).json({ error: 'أدخل عنوان المهمة ونوعها ورابط HTTPS صالحًا.' });
+  if (!Number.isInteger(rewardPoints) || rewardPoints < 1 || rewardPoints > 100000) return res.status(400).json({ error: 'مكافأة المهمة يجب أن تكون من 1 إلى 100,000 نقطة.' });
+  task.title = title; task.description = description; task.actionUrl = actionUrl; task.type = type; task.rewardPoints = rewardPoints;
+  task.enabled = Boolean(req.body && req.body.enabled); task.updatedAt = nowIso();
+  persist();
+  res.json({ ok: true, task });
+});
+
+app.post('/api/admin/task-submissions/:id/review', requireTelegram, requireAdmin, (req, res) => {
+  const submission = store.taskSubmissions.find((item) => item.id === req.params.id);
+  if (!submission) return res.status(404).json({ error: 'طلب المهمة غير موجود.' });
+  if (submission.status !== 'pending') return res.status(409).json({ error: 'تمت مراجعة هذا الطلب مسبقًا.' });
+  const status = cleanText(req.body && req.body.status, 20);
+  const reviewNote = cleanText(req.body && req.body.reviewNote, 160);
+  if (!['approved', 'rejected'].includes(status)) return res.status(400).json({ error: 'نتيجة المراجعة غير صالحة.' });
+  submission.status = status;
+  submission.reviewNote = reviewNote;
+  submission.reviewedAt = nowIso();
+  submission.updatedAt = nowIso();
+  if (status === 'approved') {
+    const task = store.tasks.find((item) => item.id === submission.taskId);
+    if (!task) return res.status(409).json({ error: 'المهمة غير موجودة؛ تعذر إضافة المكافأة.' });
+    addPoints(submission.userId, Number(task.rewardPoints), `مكافأة مهمة: ${task.title}`, req.telegramUser.id);
+    submission.rewardPoints = Number(task.rewardPoints);
+  }
+  persist();
+  res.json({ ok: true, submission });
+});
+
+app.post('/api/admin/topup-packages', requireTelegram, requireAdmin, (req, res) => {
+  const title = cleanText(req.body && req.body.title, 32);
+  const stars = Number(req.body && req.body.stars);
+  const points = Number(req.body && req.body.points);
+  if (!title || !Number.isInteger(stars) || stars < 1 || stars > 100000 || !Number.isInteger(points) || points < 1 || points > 10000000) {
+    return res.status(400).json({ error: 'أدخل اسمًا، وعدد Stars من 1 إلى 100,000، ونقاطًا من 1 إلى 10,000,000.' });
+  }
+  const item = { id: makeId('pkg'), title, stars, points, enabled: true, createdAt: nowIso(), updatedAt: nowIso() };
+  store.topupPackages.push(item);
+  persist();
+  res.status(201).json({ ok: true, item });
+});
+
+app.put('/api/admin/topup-packages/:id', requireTelegram, requireAdmin, (req, res) => {
+  const item = store.topupPackages.find((entry) => entry.id === req.params.id);
+  if (!item) return res.status(404).json({ error: 'الباقة غير موجودة.' });
+  const title = cleanText(req.body && req.body.title, 32);
+  const stars = Number(req.body && req.body.stars);
+  const points = Number(req.body && req.body.points);
+  if (!title || !Number.isInteger(stars) || stars < 1 || stars > 100000 || !Number.isInteger(points) || points < 1 || points > 10000000) return res.status(400).json({ error: 'بيانات الباقة غير صالحة.' });
+  item.title = title; item.stars = stars; item.points = points; item.enabled = Boolean(req.body && req.body.enabled); item.updatedAt = nowIso();
+  persist();
+  res.json({ ok: true, item });
 });
 
 app.use('/api', (_req, res) => res.status(404).json({ error: 'المسار غير موجود.' }));
 app.use(express.static(path.join(__dirname, 'public'), { etag: true, maxAge: '1h' }));
 app.get('*', (_req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
-
 app.use((error, _req, res, _next) => {
   console.error(error);
   res.status(500).json({ error: 'حدث خطأ داخلي. حاول مرة أخرى.' });
 });
 
-app.listen(PORT, '0.0.0.0', () => console.log(`SMM Mini App listening on ${PORT}`));
+app.listen(PORT, '0.0.0.0', () => console.log(`SMM WAHM Mini App listening on ${PORT}`));
