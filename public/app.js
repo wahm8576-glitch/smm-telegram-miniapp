@@ -300,7 +300,7 @@
     const person = state.data.me;
     const stats = person.stats || {};
     const history = state.data.pointsHistory || [];
-    const packages = state.data.topupPackages || [];
+    const packages = (state.data.topupPackages || []).slice().sort((a, b) => Number(a.stars) - Number(b.stars) || Number(a.points) - Number(b.points));
     const topups = state.data.myTopups || [];
     const topupRate = Number(state.data.topupConfig?.customPointsPerStar || 10);
     pageContent.innerHTML = `<section class="page-heading"><span class="eyebrow">${escapeHTML(t('profile_data'))}</span><h1>${escapeHTML(t('profile_title'))}</h1><p>${escapeHTML(t('profile_desc'))}</p></section>
