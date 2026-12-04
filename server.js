@@ -497,7 +497,7 @@ app.post('/api/tasks/:id/submit', requireTelegram, (req, res) => {
 
 app.post('/api/tasks/home-screen/complete', requireTelegram, async (req, res) => {
   if (!firestorePersistence || typeof firestorePersistence.transaction !== 'function') return res.status(503).json({ error: 'هذه المكافأة تتطلب حفظًا دائمًا في Firestore.' });
-  if (req.body?.event !== 'homeScreenAdded' || req.body?.statusBeforeAdd !== 'missed') return res.status(400).json({ error: 'لا تُمنح النقاط إلا بعد تأكيد Telegram لإضافة جديدة.' });
+  if (req.body?.event !== 'homeScreenAdded' || !['missed', 'unknown'].includes(req.body?.statusBeforeAdd)) return res.status(400).json({ error: 'لا تُمنح النقاط إلا بعد حدث تأكيد Telegram على محاولة مدعومة.' });
   const task = store.tasks.find((item) => item.id === HOME_SCREEN_TASK_ID && item.type === 'home_screen' && item.enabled);
   if (!task) return res.status(404).json({ error: 'مهمة الاختصار غير متاحة حاليًا.' });
   try {

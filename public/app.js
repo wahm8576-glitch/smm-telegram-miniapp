@@ -79,6 +79,26 @@
   });
 
   const state = { initData: '', data: null, page: 'home', category: 'all', orderService: null, admin: null, adminTab: 'orders', language: 'ar', theme: 'light', homeScreenPending: false };
+  Object.assign(i18n.ar, {
+    home_screen_unsupported: 'Telegram على هذه المنصة لا يدعم واجهة الاختصار. لم تُمنح نقاط؛ حدّث Telegram وافتح التطبيق من داخله، واتبع إرشادات جهازك أدناه.',
+    home_screen_unknown_trying: 'Telegram يدعم الإضافة لكنه لا يستطيع تحديد إن كان الاختصار موجودًا. سنحاول فتح نافذة الإضافة؛ لا تُمنح النقاط إلا بعد حدث التأكيد.',
+    home_screen_fallback_ios: 'iPhone أو iPad: افتح المهمة من تطبيق Telegram الرسمي وحدّثه إلى أحدث إصدار، ثم جرّب زر الإضافة. إذا بقيت الحالة unsupported فلا تدعم هذه النسخة أو المنصة الإضافة؛ لا يمكن اعتماد إضافة يدوية للمكافأة.',
+    home_screen_fallback_android: 'Android: افتح المهمة من تطبيق Telegram الرسمي، لا من متصفح خارجي، وحدّثه إلى أحدث إصدار ثم جرّب زر الإضافة. إذا بقيت الحالة unsupported فلا تدعم هذه النسخة أو المنصة الإضافة؛ لا يمكن اعتماد إضافة يدوية للمكافأة.',
+    home_screen_fallback_desktop: 'سطح المكتب أو Telegram Web: اختصارات Mini Apps موجّهة أساسًا للشاشة الرئيسية على الهاتف. افتح المهمة من تطبيق Telegram على iPhone أو Android؛ اختصار المتصفح لا يرسل تأكيد Telegram ولا يمنح نقاطًا.',
+    home_screen_fallback_other: 'استخدم أحدث تطبيق Telegram الرسمي على هاتف iOS أو Android وافتح المهمة من داخله. لا تُمنح النقاط إلا مع حدث homeScreenAdded؛ اختصار المتصفح ليس بديلًا للتأكيد.',
+    home_screen_wait: 'عند الحالة missed أو unknown سنحاول أداة الإضافة الرسمية. قد لا يصل حدث homeScreenAdded حتى بعد نجاح الإضافة. الدعم يختلف حسب إصدار Telegram والمنصة؛ والحدث غير موقّع للخادم ويمكن لمستخدم متقدم تزويره مرة واحدة لكل حساب.',
+    home_screen_no_event: 'لم يصل تأكيد Telegram خلال المهلة، لذلك لم تُمنح نقاط. قد لا ترسل بعض الأجهزة الحدث حتى إذا أُضيف الاختصار.',
+  });
+  Object.assign(i18n.en, {
+    home_screen_unsupported: 'This Telegram client/platform reports home-screen shortcuts as unsupported. No points were awarded. Update Telegram, open the Mini App inside it, and follow the device guidance below.',
+    home_screen_unknown_trying: 'Telegram supports shortcuts but cannot tell whether one already exists. We will try the add prompt; points are granted only after Telegram sends its confirmation event.',
+    home_screen_fallback_ios: 'iPhone or iPad: open this task in the official Telegram app, update Telegram to the latest version, then try the add button. If it still reports unsupported, this client/platform does not expose the feature; manual installation cannot qualify for the reward.',
+    home_screen_fallback_android: 'Android: open this task in the official Telegram app, not an external browser, update Telegram to the latest version, then try the add button. If it still reports unsupported, this client/platform does not expose the feature; manual installation cannot qualify for the reward.',
+    home_screen_fallback_desktop: 'Desktop or Telegram Web: Mini App shortcuts are primarily for mobile home screens. Open this task in Telegram on iPhone or Android; a browser shortcut does not send Telegram confirmation and cannot earn points.',
+    home_screen_fallback_other: 'Use the latest official Telegram app on an iOS or Android phone and open the task inside it. Points require the homeScreenAdded event; a browser shortcut is not a substitute for Telegram confirmation.',
+    home_screen_wait: 'For missed or unknown status, we will try Telegram’s official add flow. The homeScreenAdded event may not arrive even if the shortcut is added. Support varies by Telegram version and platform; the event is not signed for the server and an advanced user could spoof it once per account.',
+    home_screen_no_event: 'Telegram did not send confirmation before the timeout, so no points were awarded. Some devices may omit the event even if the shortcut was added.',
+  });
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
   const pageContent = $('#pageContent');
@@ -302,9 +322,28 @@
   function latestSubmission(taskId) {
     return (state.data.mySubmissions || []).filter((item) => item.taskId === taskId).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))[0];
   }
+  function homeScreenFallbackKey() {
+    const platform = String(tg?.platform || '').toLowerCase();
+    const userAgent = String(navigator.userAgent || '').toLowerCase();
+    if (platform === 'ios' || /iphone|ipad|ipod/.test(userAgent)) return 'home_screen_fallback_ios';
+    if (platform === 'android' || /android/.test(userAgent)) return 'home_screen_fallback_android';
+    if (['macos', 'tdesktop', 'weba', 'webk', 'web', 'windows', 'linux', 'unigram'].includes(platform) || !/mobile|iphone|ipad|android/.test(userAgent)) return 'home_screen_fallback_desktop';
+    return 'home_screen_fallback_other';
+  }
+  function setHomeScreenHelp(message) {
+    const help = $('[data-home-screen-help]');
+    if (help) help.textContent = message;
+  }
+  function hasHomeScreenApi() {
+    if (typeof tg?.checkHomeScreenStatus !== 'function' || typeof tg?.addToHomeScreen !== 'function' || typeof tg?.onEvent !== 'function' || typeof tg?.offEvent !== 'function') return false;
+    if (typeof tg.isVersionAtLeast === 'function') {
+      try { if (!tg.isVersionAtLeast('8.0')) return false; } catch (_) { /* use feature detection if version detection is unavailable */ }
+    }
+    return true;
+  }
   function checkHomeScreenStatus() {
     return new Promise((resolve) => {
-      if (typeof tg?.checkHomeScreenStatus !== 'function') return resolve('unsupported');
+      if (!hasHomeScreenApi()) return resolve('unsupported');
       let settled = false;
       const finish = (status) => {
         if (settled) return;
@@ -321,24 +360,36 @@
   }
   async function requestHomeScreenAdd(button) {
     if (state.homeScreenPending) return;
-    if (typeof tg?.onEvent !== 'function' || typeof tg?.offEvent !== 'function' || typeof tg?.addToHomeScreen !== 'function') {
+    if (!hasHomeScreenApi()) {
+      setHomeScreenHelp(`${t('home_screen_unsupported')} ${t(homeScreenFallbackKey())}`);
       showToast(t('home_screen_unsupported'), true);
       return;
     }
     state.homeScreenPending = true;
     button.disabled = true;
     const status = await checkHomeScreenStatus();
-    if (status !== 'missed') {
+    if (status !== 'missed' && status !== 'unknown') {
       state.homeScreenPending = false;
       button.disabled = false;
-      showToast(t(status === 'added' ? 'home_screen_already' : status === 'unsupported' ? 'home_screen_unsupported' : 'home_screen_unknown'), true);
+      const message = t(status === 'added' ? 'home_screen_already' : 'home_screen_unsupported');
+      setHomeScreenHelp(`${message} ${t(homeScreenFallbackKey())}`);
+      showToast(message, true);
       return;
+    }
+    if (status === 'unknown') {
+      const message = t('home_screen_unknown_trying');
+      setHomeScreenHelp(`${message} ${t(homeScreenFallbackKey())}`);
+      showToast(message);
     }
     let received = false;
     let timeout;
+    let listening = false;
     const stopListening = () => {
       clearTimeout(timeout);
-      tg.offEvent('homeScreenAdded', onAdded);
+      if (listening) {
+        try { tg.offEvent('homeScreenAdded', onAdded); } catch (_) { /* cleanup must not block state reset */ }
+        listening = false;
+      }
       state.homeScreenPending = false;
       if (button.isConnected) button.disabled = false;
     };
@@ -346,6 +397,7 @@
       if (received) return;
       received = true;
       stopListening();
+      setHomeScreenHelp(t('home_screen_waiting'));
       showToast(t('home_screen_waiting'));
       try {
         const result = await api('/api/tasks/home-screen/complete', {
@@ -355,21 +407,25 @@
         render();
         showToast(result.awarded ? t('home_screen_awarded', { points: num(result.rewardPoints) }) : t('home_screen_duplicate'));
       } catch (error) {
+        setHomeScreenHelp(error.message || t('home_screen_error'));
         try { await reloadData(); render(); } catch (_) { /* retain the task explanation if refresh is unavailable */ }
         showToast(error.message || t('home_screen_error'), true);
       }
     };
-    tg.onEvent('homeScreenAdded', onAdded);
-    timeout = setTimeout(() => {
-      if (received) return;
-      stopListening();
-      showToast(t('home_screen_no_event'), true);
-    }, 60000);
     try {
-      showToast(t('home_screen_waiting'));
+      tg.onEvent('homeScreenAdded', onAdded);
+      listening = true;
+      timeout = setTimeout(() => {
+        if (received) return;
+        stopListening();
+        setHomeScreenHelp(`${t('home_screen_no_event')} ${t(homeScreenFallbackKey())}`);
+        showToast(t('home_screen_no_event'), true);
+      }, 60000);
+      if (status === 'missed') showToast(t('home_screen_waiting'));
       tg.addToHomeScreen();
     } catch (_) {
       stopListening();
+      setHomeScreenHelp(`${t('home_screen_unsupported')} ${t(homeScreenFallbackKey())}`);
       showToast(t('home_screen_unsupported'), true);
     }
   }
@@ -384,7 +440,7 @@
         const status = submission ? submission.status === 'approved' ? t('task_approved') : submission.status === 'pending' ? t('task_pending') : t('task_rejected') : '';
         return `<article class="task-card"><div class="task-card-top"><span class="task-icon">${isHomeScreen ? icon('plus') : task.type === 'follow_channel' ? icon('users') : icon('referral')}</span><span class="reward-pill">+${num(task.rewardPoints)} ${escapeHTML(t('points'))}</span></div>
           <div class="task-type">${escapeHTML(isHomeScreen ? t('task_home_screen') : task.type === 'follow_channel' ? t('task_follow') : t('task_social'))}</div><h2>${escapeHTML(isHomeScreen ? t('home_screen_title') : task.title)}</h2><p>${escapeHTML(isHomeScreen ? t('home_screen_desc') : task.description || '')}</p>
-          ${isHomeScreen ? `<button class="secondary-button" type="button" data-home-screen-add ${homeCompleted ? 'disabled' : ''}>${escapeHTML(homeCompleted ? t('task_approved') : t('home_screen_add'))} ${icon('arrow')}</button><div class="hint-box home-screen-note">${escapeHTML(t('home_screen_wait'))}</div>` : `<a class="secondary-button" href="${escapeHTML(task.actionUrl)}" target="_blank" rel="noopener noreferrer">${escapeHTML(t('open_task'))} ${icon('arrow')}</a>`}
+          ${isHomeScreen ? `<button class="secondary-button" type="button" data-home-screen-add ${homeCompleted ? 'disabled' : ''}>${escapeHTML(homeCompleted ? t('task_approved') : t('home_screen_add'))} ${icon('arrow')}</button><div class="hint-box home-screen-note" data-home-screen-help>${escapeHTML(t('home_screen_wait'))} ${escapeHTML(t(homeScreenFallbackKey()))}</div>` : `<a class="secondary-button" href="${escapeHTML(task.actionUrl)}" target="_blank" rel="noopener noreferrer">${escapeHTML(t('open_task'))} ${icon('arrow')}</a>`}
           ${homeCompleted ? `<div class="task-status status-approved">${escapeHTML(t('task_approved'))}</div>` : submission && !isHomeScreen ? `<div class="task-status status-${escapeHTML(submission.status)}">${escapeHTML(status)}</div>` : ''}
           ${isHomeScreen || locked ? '' : `<form class="task-proof-form" data-task-proof="${escapeHTML(task.id)}"><label>${escapeHTML(t('proof'))}<input name="proof" required maxlength="500" value="" placeholder="https://…"></label><button class="primary-button compact" type="submit">${escapeHTML(t('submit_proof'))}</button></form>`}
         </article>`;
