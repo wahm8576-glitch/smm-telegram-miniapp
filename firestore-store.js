@@ -15,7 +15,7 @@ function emptyState() {
   return {
     version: 2, users: {}, orders: [], pointsLedger: [], tasks: [],
     taskSubmissions: [], topupPackages: [], topups: [], services: [],
-    settings: { provider: {} },
+    settings: { provider: {}, topupConfig: { customPointsPerStar: 10 } },
   };
 }
 
@@ -40,7 +40,7 @@ function idOf(collection, record) {
 
 function recordsFor(collection, state) {
   if (collection === 'users') return Object.values(state.users || {});
-  if (collection === 'settings') return [{ id: 'provider', ...(state.settings && state.settings.provider ? { provider: state.settings.provider } : {}) }];
+  if (collection === 'settings') return [{ id: 'provider', ...(state.settings && state.settings.provider ? { provider: state.settings.provider } : {}), ...(state.settings && state.settings.topupConfig ? { topupConfig: state.settings.topupConfig } : {}) }];
   return Array.isArray(state[collection]) ? state[collection] : [];
 }
 
@@ -50,7 +50,7 @@ function normalizeState(raw) {
   for (const collection of COLLECTIONS.filter((name) => name !== 'users' && name !== 'settings')) {
     state[collection] = Array.isArray(state[collection]) ? state[collection] : [];
   }
-  state.settings = { ...(state.settings && typeof state.settings === 'object' ? state.settings : {}), provider: { ...(state.settings && state.settings.provider ? state.settings.provider : {}) } };
+  state.settings = { ...(state.settings && typeof state.settings === 'object' ? state.settings : {}), provider: { ...(state.settings && state.settings.provider ? state.settings.provider : {}) }, topupConfig: { customPointsPerStar: 10, ...(state.settings && state.settings.topupConfig ? state.settings.topupConfig : {}) } };
   return state;
 }
 
@@ -85,7 +85,10 @@ function createFirestorePersistence({ firestore, env = process.env } = {}) {
     state.users = Object.fromEntries((snapshots.users || []).map((item) => [String(item.telegramId || item.id), item]));
     for (const name of COLLECTIONS.filter((item) => item !== 'users' && item !== 'settings')) state[name] = snapshots[name] || [];
     const provider = (snapshots.settings || []).find((item) => item.id === 'provider');
-    state.settings = { provider: provider && provider.provider && typeof provider.provider === 'object' ? provider.provider : {} };
+    state.settings = {
+      provider: provider && provider.provider && typeof provider.provider === 'object' ? provider.provider : {},
+      topupConfig: { customPointsPerStar: 10, ...(provider && provider.topupConfig && typeof provider.topupConfig === 'object' ? provider.topupConfig : {}) },
+    };
     return state;
   }
 

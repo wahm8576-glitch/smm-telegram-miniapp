@@ -52,10 +52,12 @@ test('transaction commits separate records and operation IDs are idempotent', as
   const state = emptyState();
   state.users['42'] = { telegramId: '42', points: 10 };
   state.settings.provider = { baseUrl: 'https://provider.example', apiKeyCiphertext: 'ciphertext-only' };
+  state.settings.topupConfig = { customPointsPerStar: 12 };
   await persistence.commit(state, 'op-1');
   const loaded = await persistence.load();
   assert.equal(loaded.users['42'].points, 10);
   assert.equal(loaded.settings.provider.apiKeyCiphertext, 'ciphertext-only');
+  assert.equal(loaded.settings.topupConfig.customPointsPerStar, 12);
   const result = await persistence.transaction((current) => ({ state: current, value: 'ok' }), 'op-2');
   assert.equal(result.value, 'ok');
   const replay = await persistence.transaction(() => { throw new Error('replay must not execute mutator'); }, 'op-2');

@@ -27,6 +27,27 @@
     },
   };
 
+  Object.assign(i18n.ar, {
+    topup_desc: 'اختر باقة جاهزة أو اكتب عدد النقاط. يظهر سعر النجوم قبل فتح تأكيد الشراء في Telegram.',
+    topup_custom_title: 'اشحن بالمبلغ الذي تختاره', topup_custom_desc: 'حدد النقاط المطلوبة وشاهد سعرها النهائي بالنجوم.',
+    custom_points: 'كم نقطة تريد؟', custom_points_result: 'النقاط التي ستحصل عليها', custom_price: 'السعر النهائي',
+    custom_rate: '{rate} نقطة لكل نجمة', custom_min: 'أقل شحن {min} نقاط. يُقرّب السعر للأعلى إلى نجمة كاملة.',
+    topup_bonus: 'زيادة +{points} نقطة', purchase_custom: 'شراء هذا المبلغ', price_changed: 'تغيّر السعر قبل إنشاء الفاتورة. راجع السعر المحدّث ثم حاول مجددًا.',
+    admin_points_per_star: 'نقاط الشحن المخصص لكل نجمة', save_topup_settings: 'حفظ معدل التحويل', topup_settings_saved: 'تم حفظ معدل التحويل.',
+    storage_warning: 'حفظ الرصيد والطلبات يتم في Firestore. لم تُفعّل نسخ احتياطية مجدولة؛ تجنب حذف البيانات يدويًا.',
+    stars_webhook_warning: 'لا تُفعّل الشحن قبل ضبط Webhook البوت والتحقق من pre_checkout_query وsuccessful_payment ومفتاح TELEGRAM_WEBHOOK_SECRET.',
+  });
+  Object.assign(i18n.en, {
+    topup_desc: 'Choose a ready-made package or enter your points amount. The Stars price is shown before Telegram purchase confirmation.',
+    topup_custom_title: 'Choose your own amount', topup_custom_desc: 'Enter the points you want and preview the final Stars price.',
+    custom_points: 'How many points do you want?', custom_points_result: 'Points you will receive', custom_price: 'Final price',
+    custom_rate: '{rate} points per Star', custom_min: 'Minimum {min} points. Star amounts are rounded up to a whole Star.',
+    topup_bonus: 'Bonus +{points} points', purchase_custom: 'Buy this amount', price_changed: 'The price changed before the invoice was created. Review the updated amount and try again.',
+    admin_points_per_star: 'Custom points per Star', save_topup_settings: 'Save conversion rate', topup_settings_saved: 'Conversion rate saved.',
+    storage_warning: 'Balances and orders are stored in Firestore. Scheduled backups are not enabled; avoid deleting data manually.',
+    stars_webhook_warning: 'Do not enable top-ups until the bot webhook and pre_checkout_query, successful_payment, and TELEGRAM_WEBHOOK_SECRET have been verified.',
+  });
+
   const state = { initData: '', data: null, page: 'home', category: 'all', orderService: null, admin: null, adminTab: 'orders', language: 'ar', theme: 'light' };
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
@@ -281,13 +302,15 @@
     const history = state.data.pointsHistory || [];
     const packages = state.data.topupPackages || [];
     const topups = state.data.myTopups || [];
+    const topupRate = Number(state.data.topupConfig?.customPointsPerStar || 10);
     pageContent.innerHTML = `<section class="page-heading"><span class="eyebrow">${escapeHTML(t('profile_data'))}</span><h1>${escapeHTML(t('profile_title'))}</h1><p>${escapeHTML(t('profile_desc'))}</p></section>
       <section class="profile-hero"><div class="profile-avatar">${person.photoUrl ? `<img src="${escapeHTML(person.photoUrl)}" alt="">` : escapeHTML((person.displayName || '?').charAt(0))}</div><div class="profile-identity"><strong>${escapeHTML(person.displayName)}</strong><span>${person.username ? '@' + escapeHTML(person.username) : escapeHTML(t('telegram_user'))}</span><small>ID: ${escapeHTML(person.telegramId)}</small></div><div class="profile-points"><span>${escapeHTML(t('balance'))}</span><strong>${num(person.points)}</strong><small>${escapeHTML(t('points'))}</small></div></section>
       <section class="section-block"><div class="section-heading"><div><span class="eyebrow">${escapeHTML(t('account_stats'))}</span><h2>${escapeHTML(t('account_stats'))}</h2></div></div><div class="stats-grid profile-stats">${statCard(t('completed_orders'), stats.completedOrders, 'check', 'mint')}${statCard(t('pending_orders'), stats.pendingOrders, 'orders')}${statCard(t('approved_tasks'), stats.approvedTasks, 'tasks', 'violet')}${statCard(t('points_earned'), stats.totalEarned, 'spark', 'mint')}${statCard(t('invites'), stats.referrals, 'referral', 'violet')}</div></section>
       <section class="form-card"><div class="form-title"><div><span class="eyebrow">${escapeHTML(t('profile_data'))}</span><h2>${escapeHTML(t('profile_data'))}</h2></div></div><form id="profileForm"><label>${escapeHTML(t('display_name'))}<input name="displayName" required maxlength="50" minlength="2" value="${escapeHTML(person.displayName)}"></label><label>${escapeHTML(t('bio'))} <span class="optional">${escapeHTML(t('optional'))}</span><textarea name="bio" maxlength="140" rows="3">${escapeHTML(person.bio || '')}</textarea></label><label>${escapeHTML(t('telegram_user'))}<input value="${escapeHTML(person.username ? '@' + person.username : '—')}" disabled></label><button class="primary-button" type="submit">${escapeHTML(t('save_profile'))}</button></form></section>
       <section class="referral-card"><div class="referral-orb">${icon('referral')}</div><div class="referral-copy"><span class="eyebrow">${escapeHTML(t('referral_title'))}</span><h2>${escapeHTML(t('referral_title'))} · ${num(stats.referrals || 0)}</h2><p>${escapeHTML(t('referral_desc'))}</p></div><div class="referral-link-row"><code>${escapeHTML(person.referralLink)}</code><button class="secondary-button" id="copyReferral">${escapeHTML(t('copy_link'))}</button></div></section>
       <section class="form-card topup-card"><div class="form-title"><div><span class="eyebrow">${escapeHTML(t('topup_title'))}</span><h2>${escapeHTML(t('topup_title'))}</h2></div><span class="stars-logo">${icon('star')}</span></div><p class="form-help">${escapeHTML(t('topup_desc'))}</p>${!state.data.topupsEnabled ? `<div class="hint-box warning-box">${escapeHTML(t('topup_not_ready'))}</div>` : ''}
-        ${packages.length ? `<div class="package-grid">${packages.map((item) => `<article class="package-card"><span class="stars-logo">${icon('star')}</span><strong>${num(item.points)} ${escapeHTML(t('points'))}</strong><small>${num(item.stars)} ${escapeHTML(t('stars'))}</small><button class="primary-button compact" data-buy-package="${escapeHTML(item.id)}" ${state.data.topupsEnabled ? '' : 'disabled'}>${escapeHTML(t('purchase'))}</button></article>`).join('')}</div>` : `<div class="empty-card slim"><p>${escapeHTML(t('no_packages'))}</p></div>`}
+        ${packages.length ? `<div class="package-grid">${packages.map((item) => { const bonus = Math.max(0, Number(item.points) - Number(item.stars) * topupRate); return `<article class="package-card"><span class="stars-logo">${icon('star')}</span><span class="package-name">${escapeHTML(item.title || t('package_title'))}</span><strong>${num(item.points)} ${escapeHTML(t('points'))}</strong>${bonus ? `<small class="package-bonus">${escapeHTML(t('topup_bonus', { points: num(bonus) }))}</small>` : ''}<small>${num(item.stars)} ${escapeHTML(t('stars'))}</small><button class="primary-button compact" data-buy-package="${escapeHTML(item.id)}" data-points="${Number(item.points)}" data-stars="${Number(item.stars)}" ${state.data.topupsEnabled ? '' : 'disabled'}>${escapeHTML(t('purchase'))}</button></article>`; }).join('')}</div>` : `<div class="empty-card slim"><p>${escapeHTML(t('no_packages'))}</p></div>`}
+        <form class="custom-topup-form" id="customTopupForm"><div><h3>${escapeHTML(t('topup_custom_title'))}</h3><p class="form-help">${escapeHTML(t('topup_custom_desc'))}</p></div><label>${escapeHTML(t('custom_points'))}<input name="points" type="number" inputmode="numeric" min="10" max="10000000" step="1" value="100" required></label><div class="custom-topup-rate">${escapeHTML(t('custom_rate', { rate: num(topupRate) }))} · ${escapeHTML(t('custom_min', { min: num(10) }))}</div><div class="estimate-row"><span>${escapeHTML(t('custom_points_result'))}</span><strong id="customPointsPreview">${num(100)} ${escapeHTML(t('points'))}</strong></div><div class="estimate-row"><span>${escapeHTML(t('custom_price'))}</span><strong id="customStarsPreview">${num(Math.ceil(100 / topupRate))} ${escapeHTML(t('stars'))}</strong></div><button class="primary-button" id="buyCustomTopup" type="submit" ${state.data.topupsEnabled ? '' : 'disabled'}>${escapeHTML(t('purchase_custom'))}</button></form>
         ${topups.length ? `<div class="topup-history"><h3>${escapeHTML(t('topup_history'))}</h3>${topups.map((item) => `<div class="topup-row"><span>${num(item.stars)} ${escapeHTML(t('stars'))} → ${num(item.points)} ${escapeHTML(t('points'))}</span><b class="topup-${escapeHTML(item.status)}">${escapeHTML(t(`topup_status_${item.status}`))}</b></div>`).join('')}</div>` : ''}
       </section>
       <section class="section-block"><div class="section-heading"><div><span class="eyebrow">${escapeHTML(t('points_history'))}</span><h2>${escapeHTML(t('points_history'))}</h2></div></div>${history.length ? `<div class="ledger-list">${history.map((entry) => `<div class="ledger-row"><span class="ledger-symbol ${entry.amount > 0 ? 'plus' : 'minus'}">${entry.amount > 0 ? '+' : '−'}</span><div><strong>${escapeHTML(entry.note)}</strong><small>${escapeHTML(formatDate(entry.createdAt))}</small></div><b class="${entry.amount > 0 ? 'positive' : 'negative'}">${entry.amount > 0 ? '+' : ''}${num(entry.amount)}</b></div>`).join('')}</div>` : `<div class="empty-card slim"><p>${escapeHTML(t('no_points'))}</p></div>`}</section>`;
@@ -301,13 +324,36 @@
       try { await navigator.clipboard.writeText(person.referralLink); showToast(t('copied')); }
       catch (_) { showToast(person.referralLink); }
     });
-    $$('[data-buy-package]').forEach((button) => button.addEventListener('click', () => startTopup(button.dataset.buyPackage, button)));
+    $$('[data-buy-package]').forEach((button) => button.addEventListener('click', () => startTopup({ packageId: button.dataset.buyPackage }, button, { points: Number(button.dataset.points), stars: Number(button.dataset.stars) })));
+    const customTopupForm = $('#customTopupForm');
+    if (customTopupForm) {
+      const pointsInput = $('[name="points"]', customTopupForm);
+      pointsInput.addEventListener('input', () => updateCustomTopupEstimate(customTopupForm));
+      customTopupForm.addEventListener('submit', (event) => {
+        event.preventDefault();
+        const amount = updateCustomTopupEstimate(customTopupForm);
+        if (amount) startTopup({ points: amount.points }, $('#buyCustomTopup'), amount);
+      });
+    }
     bindPageActions();
   }
-  async function startTopup(packageId, button) {
+  function updateCustomTopupEstimate(form) {
+    const points = Number($('[name="points"]', form).value);
+    const rate = Number(state.data.topupConfig?.customPointsPerStar || 10);
+    const valid = Number.isInteger(points) && points >= 10 && points <= 10000000;
+    const stars = valid ? Math.ceil(points / rate) : 0;
+    $('#customPointsPreview').textContent = valid ? `${num(points)} ${t('points')}` : '—';
+    $('#customStarsPreview').textContent = valid && stars <= 100000 ? `${num(stars)} ${t('stars')}` : '—';
+    $('#buyCustomTopup').disabled = !state.data.topupsEnabled || !valid || stars < 1 || stars > 100000;
+    return valid && stars <= 100000 ? { points, stars } : null;
+  }
+  async function startTopup(selection, button, expected) {
     button.disabled = true;
     try {
-      const result = await api('/api/topups', { method: 'POST', body: JSON.stringify({ packageId }) });
+      const result = await api('/api/topups', { method: 'POST', body: JSON.stringify(selection) });
+      if (result.points !== expected.points || result.stars !== expected.stars) {
+        await reloadData(); renderProfile(); throw new Error(t('price_changed'));
+      }
       if (tg?.openInvoice) {
         tg.openInvoice(result.invoiceUrl, async (status) => {
           if (status === 'paid') { showToast(t('payment_paid')); await new Promise((resolve) => setTimeout(resolve, 900)); await reloadData(); renderProfile(); }
@@ -368,9 +414,10 @@
   function adminSettingsPanel() {
     const provider = state.admin.providerSettings || {};
     const packages = state.admin.topupPackages || [];
+    const topupConfig = state.admin.topupConfig || { customPointsPerStar: 10 };
     return `<section class="form-card"><div class="form-title"><div><span class="eyebrow">${escapeHTML(t('provider_section'))}</span><h2>${escapeHTML(t('provider_setup'))}</h2></div><span class="status-dot ${provider.keyConfigured ? 'ready' : ''}"></span></div>
       <p class="form-help">${escapeHTML(t('provider_not_live'))}</p><form id="providerForm"><label>${escapeHTML(t('provider_url'))}<input name="baseUrl" type="url" dir="ltr" placeholder="https://" value="${escapeHTML(provider.baseUrl || '')}"></label><label>${escapeHTML(t('provider_key'))}<input name="apiKey" type="password" autocomplete="new-password" placeholder="${escapeHTML(provider.keyConfigured ? t('keep_key') : '')}" ${provider.encryptionReady ? '' : 'disabled'}></label><div class="hint-box ${provider.encryptionReady ? '' : 'warning-box'}">${escapeHTML(provider.encryptionReady ? (provider.keyConfigured ? t('key_configured') : t('encryption_ready')) : t('encryption_missing'))}</div><button class="primary-button" type="submit">${escapeHTML(t('save_provider'))}</button></form></section>
-      <section class="form-card"><div class="form-title"><div><span class="eyebrow">${escapeHTML(t('topup_title'))}</span><h2>${escapeHTML(t('topup_packages'))}</h2></div></div><form id="adminPackageForm" class="package-form"><label>${escapeHTML(t('package_name'))}<input name="title" required maxlength="32" placeholder="${escapeHTML(t('package_title'))}"></label><div class="two-field-row"><label>${escapeHTML(t('package_stars'))}<input name="stars" required type="number" min="1" max="100000"></label><label>${escapeHTML(t('package_points_admin'))}<input name="points" required type="number" min="1" max="10000000"></label></div><button class="primary-button" type="submit">${escapeHTML(t('add_package'))}</button></form>
+      <section class="form-card"><div class="form-title"><div><span class="eyebrow">${escapeHTML(t('topup_title'))}</span><h2>${escapeHTML(t('topup_packages'))}</h2></div></div><form id="adminTopupSettingsForm"><label>${escapeHTML(t('admin_points_per_star'))}<input name="customPointsPerStar" type="number" min="1" max="100000" step="1" value="${Number(topupConfig.customPointsPerStar)}" required></label><p class="form-help">${escapeHTML(t('custom_min', { min: num(10) }))}</p><button class="primary-button" type="submit">${escapeHTML(t('save_topup_settings'))}</button></form><form id="adminPackageForm" class="package-form"><label>${escapeHTML(t('package_name'))}<input name="title" required maxlength="32" placeholder="${escapeHTML(t('package_title'))}"></label><div class="two-field-row"><label>${escapeHTML(t('package_stars'))}<input name="stars" required type="number" min="1" max="100000"></label><label>${escapeHTML(t('package_points_admin'))}<input name="points" required type="number" min="1" max="10000000"></label></div><button class="primary-button" type="submit">${escapeHTML(t('add_package'))}</button></form>
       ${packages.length ? `<div class="admin-package-list">${packages.map((item) => `<form class="admin-package-row" data-edit-package="${escapeHTML(item.id)}"><label><span>${escapeHTML(t('package_name'))}</span><input name="title" value="${escapeHTML(item.title)}" maxlength="32" required></label><label><span>${escapeHTML(t('package_stars'))}</span><input name="stars" type="number" min="1" value="${Number(item.stars)}" required></label><label><span>${escapeHTML(t('package_points_admin'))}</span><input name="points" type="number" min="1" value="${Number(item.points)}" required></label><label class="switch-row"><span>${escapeHTML(t('enabled'))}</span><input type="checkbox" name="enabled" ${item.enabled ? 'checked' : ''}><i></i></label><button class="secondary-button" type="submit">${escapeHTML(t('save_task'))}</button></form>`).join('')}</div>` : ''}</section>
       <div class="hint-box warning-box">${escapeHTML(t('stars_webhook_warning'))}</div><div class="hint-box warning-box">${escapeHTML(t('storage_warning'))}</div>`;
   }
@@ -397,6 +444,13 @@
     if (providerForm) providerForm.addEventListener('submit', async (event) => {
       event.preventDefault(); const button = $('button[type="submit"]', providerForm); button.disabled = true;
       try { await api('/api/admin/provider', { method: 'POST', body: JSON.stringify(Object.fromEntries(new FormData(providerForm).entries())) }); await refreshAdmin(); renderAdmin(); showToast(t('key_saved')); }
+      catch (error) { showToast(error.message, true); button.disabled = false; }
+    });
+    const topupSettingsForm = $('#adminTopupSettingsForm');
+    if (topupSettingsForm) topupSettingsForm.addEventListener('submit', async (event) => {
+      event.preventDefault(); const button = $('button[type="submit"]', topupSettingsForm); button.disabled = true;
+      const payload = Object.fromEntries(new FormData(topupSettingsForm).entries()); payload.customPointsPerStar = Number(payload.customPointsPerStar);
+      try { const result = await api('/api/admin/topup-settings', { method: 'POST', body: JSON.stringify(payload) }); state.data.topupConfig = result.topupConfig; await refreshAdmin(); renderAdmin(); showToast(t('topup_settings_saved')); }
       catch (error) { showToast(error.message, true); button.disabled = false; }
     });
     const packageForm = $('#adminPackageForm');

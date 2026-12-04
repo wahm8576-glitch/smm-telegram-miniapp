@@ -16,7 +16,7 @@ Open the app through its Telegram Web App context. Protected API requests requir
 - SMM WAHM branding, Arabic/English language toggle, and light/dark theme.
 - Profile editing, balance and activity statistics, order history, referral link, task submissions, and Telegram Stars package display.
 - The only customer-facing SMM service is TikTok comment likes. Other service categories are not exposed as active services.
-- Admin controls for the service name, provider service ID, point price, allowed quantity range, and enabled state; order statuses and point adjustments; social-task creation and review; and configurable Stars-to-points packages.
+- Admin controls for the service name, provider service ID, point price, allowed quantity range, and enabled state; order statuses and point adjustments; social-task creation and review; and editable Stars packages plus the custom points-per-Star rate.
 - Provider URL and API key entry in the admin panel. The API key is encrypted before storage and is never returned by an API. This build does **not** send orders to a provider because the provider and its API protocol have not been supplied/confirmed.
 - Task rewards are added only after an admin approves a proof. TikTok account/channel membership is not automatically verified.
 - Order cost is reserved in points when a priced order is submitted; rejecting an order returns those points exactly once.

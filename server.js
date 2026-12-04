@@ -6,6 +6,7 @@ const path = require('node:path');
 const express = require('express');
 const admin = require('firebase-admin');
 const { emptyState: persistenceEmptyState, firestoreConfigured, productionConfigurationError, createFirestorePersistence } = require('./firestore-store');
+const { DEFAULT_TOPUP_PACKAGES, normalizeTopupConfig, calculateCustomTopup, MAX_STARS } = require('./topup-rules');
 
 const app = express();
 const PORT = Number(process.env.PORT || 3000);
@@ -30,7 +31,7 @@ if (firestoreConfigured(process.env)) {
 }
 
 function emptyState() {
-  return { version: 2, users: {}, services: [], orders: [], pointsLedger: [], tasks: [], taskSubmissions: [], topupPackages: [], topups: [], settings: { provider: {} } };
+  return { version: 2, users: {}, services: [], orders: [], pointsLedger: [], tasks: [], taskSubmissions: [], topupPackages: [], topups: [], settings: { provider: {}, topupConfig: normalizeTopupConfig() } };
 }
 
 function ensureStore() {
@@ -50,7 +51,7 @@ function ensureStore() {
       taskSubmissions: Array.isArray(loaded.taskSubmissions) ? loaded.taskSubmissions : [],
       topupPackages: Array.isArray(loaded.topupPackages) ? loaded.topupPackages : [],
       topups: Array.isArray(loaded.topups) ? loaded.topups : [],
-      settings: { ...(loaded.settings && typeof loaded.settings === 'object' ? loaded.settings : {}), provider: loaded.settings?.provider && typeof loaded.settings.provider === 'object' ? loaded.settings.provider : {} },
+      settings: { ...(loaded.settings && typeof loaded.settings === 'object' ? loaded.settings : {}), provider: loaded.settings?.provider && typeof loaded.settings.provider === 'object' ? loaded.settings.provider : {}, topupConfig: normalizeTopupConfig(loaded.settings?.topupConfig) },
     };
   } catch (error) {
     console.error('Could not read app data:', error.message);
@@ -116,6 +117,10 @@ function ensureFeaturedService() {
     enabled: service.id === FEATURED_SERVICE_ID ? Boolean(service.enabled) : false,
   }));
   if (store.services.some((service) => service.id === FEATURED_SERVICE_ID && !Object.hasOwn(service, 'enabled'))) featured.enabled = true;
+  store.settings.topupConfig = normalizeTopupConfig(store.settings.topupConfig);
+  if (store.topupPackages.length === 0) {
+    store.topupPackages = DEFAULT_TOPUP_PACKAGES.map((item) => ({ ...item, createdAt: nowIso(), updatedAt: nowIso() }));
+  }
   return persist();
 }
 
@@ -331,14 +336,14 @@ function findTopupByPayload(payload) { return store.topups.find((item) => item.i
 function validatePayment(payment, fromId, topup) {
   return Boolean(topup && topup.userId === String(fromId) && topup.stars === Number(payment.total_amount) && payment.currency === 'XTR');
 }
-function creditTopup(topup, payment) {
+async function creditTopup(topup, payment) {
   if (!topup || topup.status === 'paid') return false;
   if (!validatePayment(payment, payment.fromId, topup)) return false;
   topup.status = 'paid';
   topup.paidAt = nowIso();
   topup.telegramChargeId = cleanText(payment.telegram_payment_charge_id, 120);
   addPoints(topup.userId, topup.points, `شحن ${topup.points} نقطة عبر Telegram Stars`, 'telegram-stars');
-  persist();
+  await persist();
   return true;
 }
 
@@ -357,6 +362,7 @@ app.get('/api/bootstrap', requireTelegram, (req, res) => {
     },
     isAdmin: req.telegramUser.id === ADMIN_TELEGRAM_ID,
     topupsEnabled: process.env.TELEGRAM_STARS_ENABLED === 'true' && Boolean(process.env.TELEGRAM_WEBHOOK_SECRET && process.env.TELEGRAM_BOT_TOKEN),
+    topupConfig: normalizeTopupConfig(store.settings.topupConfig),
     categories: CATEGORIES,
     services: store.services.filter((item) => item.enabled && item.id === FEATURED_SERVICE_ID).map(publicService),
     orders: userOrders,
@@ -424,32 +430,42 @@ app.post('/api/tasks/:id/submit', requireTelegram, (req, res) => {
 });
 
 app.post('/api/topups', requireTelegram, async (req, res) => {
-  const selected = store.topupPackages.find((item) => item.id === cleanText(req.body && req.body.packageId, 80) && item.enabled);
-  if (!selected) return res.status(400).json({ error: 'باقة الشحن غير متاحة.' });
+  const custom = req.body && Object.hasOwn(req.body, 'points');
+  let selected = null;
+  let amount = null;
+  if (custom) {
+    try { amount = calculateCustomTopup(req.body.points, store.settings.topupConfig); }
+    catch (error) { return res.status(400).json({ error: error.message }); }
+  } else {
+    selected = store.topupPackages.find((item) => item.id === cleanText(req.body && req.body.packageId, 80) && item.enabled);
+    if (!selected) return res.status(400).json({ error: 'باقة الشحن غير متاحة.' });
+  }
   if (process.env.TELEGRAM_STARS_ENABLED !== 'true' || !process.env.TELEGRAM_WEBHOOK_SECRET) return res.status(503).json({ error: 'شحن Stars غير مفعّل بعد؛ يلزم تجهيز تأكيد الدفع من البوت أولًا.' });
   if (!process.env.TELEGRAM_BOT_TOKEN) return res.status(503).json({ error: 'شحن النجوم يحتاج ربط البوت بخادم Telegram أولًا.' });
+  const points = custom ? amount.points : Number(selected.points);
+  const stars = custom ? amount.stars : Number(selected.stars);
   const topup = {
-    id: makeId('topup'), userId: req.telegramUser.id, packageId: selected.id,
-    stars: Number(selected.stars), points: Number(selected.points), status: 'pending', createdAt: nowIso(),
+    id: makeId('topup'), userId: req.telegramUser.id, source: custom ? 'custom' : 'package', packageId: custom ? '' : selected.id,
+    stars, points, status: 'pending', createdAt: nowIso(),
     invoiceUrl: '', paidAt: '', telegramChargeId: '',
   };
   store.topups.push(topup);
-  persist();
+  await persist();
   try {
     const invoiceUrl = await telegramApi('createInvoiceLink', {
-      title: cleanText(selected.title, 32) || 'شحن رصيد SMM WAHM',
-      description: `${selected.points} نقطة في SMM WAHM`,
+      title: custom ? `شحن مخصص ${points} نقطة` : cleanText(selected.title, 32) || 'شحن رصيد SMM WAHM',
+      description: `${points} نقطة في SMM WAHM`,
       payload: topup.id,
       currency: 'XTR',
-      prices: [{ label: `${selected.points} نقطة`, amount: topup.stars }],
+      prices: [{ label: `${points} نقطة`, amount: topup.stars }],
     });
     topup.invoiceUrl = invoiceUrl;
-    persist();
-    res.status(201).json({ ok: true, invoiceUrl, topupId: topup.id });
+    await persist();
+    res.status(201).json({ ok: true, invoiceUrl, topupId: topup.id, points: topup.points, stars: topup.stars });
   } catch (error) {
     topup.status = 'failed';
     topup.failureReason = cleanText(error.message, 160);
-    persist();
+    await persist();
     res.status(502).json({ error: 'تعذر إنشاء فاتورة النجوم. تحقق من إعداد البوت ثم حاول مجددًا.' });
   }
 });
@@ -476,7 +492,7 @@ app.post('/api/telegram/webhook', async (req, res) => {
       const fromId = String(update.message.from && update.message.from.id || '');
       const normalized = { ...payment, fromId };
       if (!validatePayment(normalized, fromId, topup)) return res.status(400).json({ ok: false });
-      if (topup.status !== 'paid' && !creditTopup(topup, normalized)) return res.status(400).json({ ok: false });
+      if (topup.status !== 'paid' && !await creditTopup(topup, normalized)) return res.status(400).json({ ok: false });
     }
     res.json({ ok: true });
   } catch (error) {
@@ -497,6 +513,7 @@ app.get('/api/admin/dashboard', requireTelegram, requireAdmin, (_req, res) => {
     taskSubmissions: sortedNewest(store.taskSubmissions, 250),
     topupPackages: store.topupPackages,
     topups: sortedNewest(store.topups, 100).map(({ id, userId, stars, points, status, createdAt, paidAt }) => ({ id, userId, stars, points, status, createdAt, paidAt })),
+    topupConfig: normalizeTopupConfig(store.settings.topupConfig),
     providerSettings: providerSettingsForAdmin(),
     pendingCount: store.orders.filter((item) => item.status === 'pending').length,
     pendingTaskCount: store.taskSubmissions.filter((item) => item.status === 'pending').length,
@@ -651,7 +668,7 @@ app.post('/api/admin/topup-packages', requireTelegram, requireAdmin, (req, res) 
   const title = cleanText(req.body && req.body.title, 32);
   const stars = Number(req.body && req.body.stars);
   const points = Number(req.body && req.body.points);
-  if (!title || !Number.isInteger(stars) || stars < 1 || stars > 100000 || !Number.isInteger(points) || points < 1 || points > 10000000) {
+  if (!title || !Number.isInteger(stars) || stars < 1 || stars > MAX_STARS || !Number.isInteger(points) || points < 1 || points > 10000000) {
     return res.status(400).json({ error: 'أدخل اسمًا، وعدد Stars من 1 إلى 100,000، ونقاطًا من 1 إلى 10,000,000.' });
   }
   const item = { id: makeId('pkg'), title, stars, points, enabled: true, createdAt: nowIso(), updatedAt: nowIso() };
@@ -660,13 +677,23 @@ app.post('/api/admin/topup-packages', requireTelegram, requireAdmin, (req, res) 
   res.status(201).json({ ok: true, item });
 });
 
+app.post('/api/admin/topup-settings', requireTelegram, requireAdmin, (req, res) => {
+  const pointsPerStar = Number(req.body && req.body.customPointsPerStar);
+  if (!Number.isInteger(pointsPerStar) || pointsPerStar < 1 || pointsPerStar > 100000) {
+    return res.status(400).json({ error: 'معدل التحويل يجب أن يكون عددًا صحيحًا من 1 إلى 100,000 نقطة لكل نجمة.' });
+  }
+  store.settings.topupConfig = { customPointsPerStar: pointsPerStar };
+  persist();
+  res.json({ ok: true, topupConfig: store.settings.topupConfig });
+});
+
 app.put('/api/admin/topup-packages/:id', requireTelegram, requireAdmin, (req, res) => {
   const item = store.topupPackages.find((entry) => entry.id === req.params.id);
   if (!item) return res.status(404).json({ error: 'الباقة غير موجودة.' });
   const title = cleanText(req.body && req.body.title, 32);
   const stars = Number(req.body && req.body.stars);
   const points = Number(req.body && req.body.points);
-  if (!title || !Number.isInteger(stars) || stars < 1 || stars > 100000 || !Number.isInteger(points) || points < 1 || points > 10000000) return res.status(400).json({ error: 'بيانات الباقة غير صالحة.' });
+  if (!title || !Number.isInteger(stars) || stars < 1 || stars > MAX_STARS || !Number.isInteger(points) || points < 1 || points > 10000000) return res.status(400).json({ error: 'بيانات الباقة غير صالحة.' });
   item.title = title; item.stars = stars; item.points = points; item.enabled = Boolean(req.body && req.body.enabled); item.updatedAt = nowIso();
   persist();
   res.json({ ok: true, item });

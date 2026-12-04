@@ -404,9 +404,15 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .package-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; margin-top: 14px; }
 .package-card { display: grid; justify-items: center; gap: 7px; padding: 15px 10px; border: 1px solid var(--line); border-radius: 17px; background: var(--panel-2); text-align: center; }
 .package-card .stars-logo { width: 29px; height: 29px; font-size: 13px; }
+.package-name { color: var(--muted); font-size: 9px; font-weight: 700; }
 .package-card strong { font: 700 15px var(--font-en); }
 .package-card small { color: var(--amber); font-size: 10px; }
+.package-card .package-bonus { padding: 4px 8px; border: 1px solid color-mix(in srgb,var(--green) 24%,transparent); border-radius: 99px; background: color-mix(in srgb,var(--green) 9%,transparent); color: var(--green); font-weight: 700; }
 .package-card .primary-button.compact { min-height: 34px; margin-top: 4px; padding: 0 11px; font-size: 9px; }
+.custom-topup-form { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+.custom-topup-form h3 { margin: 0 0 4px; font-size: 14px; }
+.custom-topup-form .form-help { margin-bottom: 9px; }
+.custom-topup-rate { color: var(--muted-2); font-size: 9px; }
 .topup-history { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
 .topup-history h3 { margin: 0 0 8px; font-size: 11px; }
 .topup-row { display: flex; justify-content: space-between; gap: 9px; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 9px; }
