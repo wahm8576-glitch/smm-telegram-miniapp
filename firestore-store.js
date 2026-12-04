@@ -5,8 +5,9 @@ const path = require('node:path');
 
 const COLLECTIONS = [
   'users', 'orders', 'pointsLedger', 'tasks', 'taskSubmissions',
-  'homeScreenCompletions', 'topupPackages', 'topups', 'services', 'settings',
+  'homeScreenCompletions', 'taskCompletions', 'topupPackages', 'topups', 'services', 'settings',
 ];
+const PERMANENT_COLLECTIONS = new Set(['homeScreenCompletions', 'taskCompletions']);
 const META_COLLECTION = '_persistence';
 const META_ID = 'state';
 const IDEMPOTENCY_COLLECTION = '_idempotency';
@@ -14,7 +15,7 @@ const IDEMPOTENCY_COLLECTION = '_idempotency';
 function emptyState() {
   return {
     version: 2, users: {}, orders: [], pointsLedger: [], tasks: [],
-    taskSubmissions: [], homeScreenCompletions: [], topupPackages: [], topups: [], services: [],
+    taskSubmissions: [], homeScreenCompletions: [], taskCompletions: [], topupPackages: [], topups: [], services: [],
     settings: { provider: {}, topupConfig: { customPointsPerStar: 10 } },
   };
 }
@@ -114,9 +115,9 @@ function createFirestorePersistence({ firestore, env = process.env } = {}) {
       for (const name of COLLECTIONS) {
         const before = new Map(recordsFor(name, current).map((item) => [idOf(name, item), item]));
         const after = new Map(recordsFor(name, next).map((item) => [idOf(name, item), item]));
-        if (name === 'homeScreenCompletions') {
+        if (PERMANENT_COLLECTIONS.has(name)) {
           // Completion documents are permanent: stale snapshots must never
-          // delete or rewrite an existing Telegram user's award record.
+          // delete or rewrite an existing user's award record.
           for (const [id, record] of after) if (!before.has(id)) transaction.create(collectionRef(name).doc(id), record);
           continue;
         }
@@ -132,7 +133,7 @@ function createFirestorePersistence({ firestore, env = process.env } = {}) {
   async function transaction(mutator, operationId) {
     return firestore.runTransaction(async (transactionHandle) => {
       const current = await readState(transactionHandle);
-      const existingCompletions = new Set(recordsFor('homeScreenCompletions', current).map((item) => idOf('homeScreenCompletions', item)));
+      const existingCompletions = new Map([...PERMANENT_COLLECTIONS].map((name) => [name, new Set(recordsFor(name, current).map((item) => idOf(name, item)))]));
       const idemRef = operationId ? firestore.collection(IDEMPOTENCY_COLLECTION).doc(String(operationId)) : null;
       if (idemRef) {
         const idem = await transactionHandle.get(idemRef);
@@ -145,8 +146,8 @@ function createFirestorePersistence({ firestore, env = process.env } = {}) {
       for (const name of COLLECTIONS) {
         const before = new Map(recordsFor(name, current).map((item) => [idOf(name, item), item]));
         const after = new Map(recordsFor(name, next).map((item) => [idOf(name, item), item]));
-        if (name === 'homeScreenCompletions') {
-          for (const [id, record] of after) if (!existingCompletions.has(id)) transactionHandle.create(collectionRef(name).doc(id), record);
+        if (PERMANENT_COLLECTIONS.has(name)) {
+          for (const [id, record] of after) if (!existingCompletions.get(name).has(id)) transactionHandle.create(collectionRef(name).doc(id), record);
           continue;
         }
         for (const [id] of before) if (!after.has(id)) transactionHandle.delete(collectionRef(name).doc(id));

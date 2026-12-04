@@ -32,7 +32,7 @@ if (firestoreConfigured(process.env)) {
 }
 
 function emptyState() {
-  return { version: 2, users: {}, services: [], orders: [], pointsLedger: [], tasks: [], taskSubmissions: [], homeScreenCompletions: [], topupPackages: [], topups: [], settings: { provider: {}, topupConfig: normalizeTopupConfig() } };
+  return { version: 2, users: {}, services: [], orders: [], pointsLedger: [], tasks: [], taskSubmissions: [], homeScreenCompletions: [], taskCompletions: [], topupPackages: [], topups: [], settings: { provider: {}, topupConfig: normalizeTopupConfig() } };
 }
 
 function ensureStore() {
@@ -51,6 +51,7 @@ function ensureStore() {
       tasks: Array.isArray(loaded.tasks) ? loaded.tasks : [],
       taskSubmissions: Array.isArray(loaded.taskSubmissions) ? loaded.taskSubmissions : [],
       homeScreenCompletions: Array.isArray(loaded.homeScreenCompletions) ? loaded.homeScreenCompletions : [],
+      taskCompletions: Array.isArray(loaded.taskCompletions) ? loaded.taskCompletions : [],
       topupPackages: Array.isArray(loaded.topupPackages) ? loaded.topupPackages : [],
       topups: Array.isArray(loaded.topups) ? loaded.topups : [],
       settings: { ...(loaded.settings && typeof loaded.settings === 'object' ? loaded.settings : {}), provider: loaded.settings?.provider && typeof loaded.settings.provider === 'object' ? loaded.settings.provider : {}, topupConfig: normalizeTopupConfig(loaded.settings?.topupConfig) },
@@ -138,14 +139,11 @@ function ensureFeaturedService() {
   if (store.topupPackages.length === 0) {
     store.topupPackages = DEFAULT_TOPUP_PACKAGES.map((item) => ({ ...item, createdAt: nowIso(), updatedAt: nowIso() }));
   }
-  if (!store.tasks.some((item) => item.id === HOME_SCREEN_TASK_ID)) {
-    store.tasks.push({
-      id: HOME_SCREEN_TASK_ID,
-      title: 'إضافة SMM WAHM إلى الشاشة الرئيسية',
-      description: 'أنشئ اختصارًا للتطبيق. تُمنح المكافأة مرة واحدة فقط بعد تأكيد Telegram.',
-      type: 'home_screen', actionUrl: '', rewardPoints: 10, enabled: true,
-      createdAt: nowIso(), updatedAt: nowIso(),
-    });
+  for (const task of store.tasks) {
+    if ((task.id === HOME_SCREEN_TASK_ID || task.type === 'home_screen') && task.enabled) {
+      task.enabled = false;
+      task.updatedAt = nowIso();
+    }
   }
   return persist();
 }
@@ -343,7 +341,7 @@ async function telegramApi(method, payload) {
   const token = process.env.TELEGRAM_BOT_TOKEN;
   if (!token) throw new Error('إعداد Telegram Bot Token غير مكتمل.');
   const response = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload), signal: AbortSignal.timeout(10000),
   });
   const result = await response.json().catch(() => ({}));
   if (!response.ok || !result.ok) throw new Error(result.description || `فشل اتصال Telegram (${response.status}).`);
@@ -358,16 +356,29 @@ function addPoints(userId, amount, note, adminId = 'system') {
   store.pointsLedger.push(entry);
   return entry;
 }
-function applyHomeScreenCompletion(state, identity) {
-  if (!Array.isArray(state.homeScreenCompletions)) state.homeScreenCompletions = [];
+function normalizeTelegramChatId(value) {
+  const raw = cleanText(value, 64);
+  if (/^-?\d{5,20}$/.test(raw)) return raw;
+  const username = raw.startsWith('@') ? raw.slice(1) : raw;
+  return /^[A-Za-z0-9_]{5,32}$/.test(username) ? `@${username}` : '';
+}
+function taskCompletionId(taskId, userId) { return `telegram_membership_${taskId}_${userId}`; }
+function hasCompletedTask(state, taskId, userId) {
+  return (state.taskCompletions || []).some((item) => item.taskId === taskId && item.userId === userId)
+    || (state.taskSubmissions || []).some((item) => item.taskId === taskId && item.userId === userId && item.status === 'approved');
+}
+function applyTelegramMembershipCompletion(state, identity, taskId, expectedChatId) {
+  if (!Array.isArray(state.taskCompletions)) state.taskCompletions = [];
   const userId = String(identity.id);
-  const existing = state.homeScreenCompletions.find((item) => item.id === userId || item.userId === userId);
-  if (existing) return { state, result: { awarded: false, alreadyCompleted: true, rewardPoints: Number(existing.rewardPoints || 0), completion: existing } };
-  const task = state.tasks.find((item) => item.id === HOME_SCREEN_TASK_ID && item.type === 'home_screen' && item.enabled);
-  const rewardPoints = Number(task && task.rewardPoints);
-  if (!task || !Number.isInteger(rewardPoints) || rewardPoints < 1 || rewardPoints > 100000) {
-    return { state, result: { awarded: false, unavailable: true } };
+  const task = state.tasks.find((item) => item.id === taskId && item.type === 'telegram_membership' && item.enabled);
+  if (!task || String(task.chatId || '') !== String(expectedChatId)) return { state, result: { unavailable: true } };
+  const existing = state.taskCompletions.find((item) => item.taskId === task.id && item.userId === userId);
+  const existingSubmission = state.taskSubmissions.find((item) => item.taskId === task.id && item.userId === userId && item.status === 'approved');
+  if (existing || existingSubmission) {
+    return { state, result: { awarded: false, alreadyCompleted: true, rewardPoints: Number(existing?.rewardPoints || existingSubmission?.rewardPoints || 0) } };
   }
+  const rewardPoints = Number(task.rewardPoints);
+  if (!Number.isInteger(rewardPoints) || rewardPoints < 1 || rewardPoints > 100000) return { state, result: { unavailable: true } };
   const completedAt = nowIso();
   let user = state.users[userId];
   if (!user) {
@@ -381,18 +392,18 @@ function applyHomeScreenCompletion(state, identity) {
   }
   user.points = Number(user.points || 0) + rewardPoints;
   user.updatedAt = completedAt;
-  const entry = { id: makeId('pts'), userId, amount: rewardPoints, note: 'مكافأة إضافة التطبيق للشاشة الرئيسية', createdAt: completedAt, adminId: 'home-screen-shortcut' };
+  const id = taskCompletionId(task.id, userId);
+  const entry = { id: makeId('pts'), userId, amount: rewardPoints, note: `مكافأة الانضمام: ${cleanText(task.title, 80)}`, createdAt: completedAt, adminId: 'telegram-membership' };
   const submission = {
-    id: `home_screen_${userId}`, taskId: task.id, taskTitle: task.title, userId,
-    displayName: user.displayName, username: user.username || '', proof: 'Telegram homeScreenAdded event',
-    status: 'approved', createdAt: completedAt, updatedAt: completedAt, reviewedAt: completedAt,
-    reviewNote: 'Telegram confirmed the home-screen shortcut was added.', rewardPoints,
+    id, taskId: task.id, taskTitle: task.title, userId, displayName: user.displayName,
+    username: user.username || '', proof: 'تحقق Telegram من العضوية', source: 'telegram_membership',
+    status: 'approved', createdAt: completedAt, updatedAt: completedAt, reviewedAt: completedAt, rewardPoints,
   };
-  const completion = { id: userId, userId, taskId: task.id, rewardPoints, sourceEvent: 'homeScreenAdded', completedAt };
+  const completion = { id, taskId: task.id, userId, chatId: task.chatId, rewardPoints, completedAt, source: 'getChatMember' };
   state.pointsLedger.push(entry);
   state.taskSubmissions.push(submission);
-  state.homeScreenCompletions.push(completion);
-  return { state, result: { awarded: true, alreadyCompleted: false, rewardPoints, balance: user.points, completedAt, completion, entry, submission, user: { ...user } } };
+  state.taskCompletions.push(completion);
+  return { state, result: { awarded: true, alreadyCompleted: false, rewardPoints, balance: user.points, completion, entry, submission, user: { ...user } } };
 }
 function findTopupByPayload(payload) { return store.topups.find((item) => item.id === String(payload || '')); }
 function validatePayment(payment, fromId, topup) {
@@ -431,7 +442,7 @@ app.get('/api/bootstrap', requireTelegram, (req, res) => {
     pointsHistory: sortedNewest(store.pointsLedger.filter((item) => item.userId === req.telegramUser.id), 50),
     tasks: store.tasks.filter((task) => task.enabled).map((task) => ({
       ...publicTask(task),
-      ...(task.type === 'home_screen' ? { completed: store.homeScreenCompletions.some((item) => item.userId === req.telegramUser.id || item.id === req.telegramUser.id) } : {}),
+      ...(task.type === 'telegram_membership' ? { completed: hasCompletedTask(store, task.id, req.telegramUser.id) } : {}),
     })),
     mySubmissions: userSubmissions,
     topupPackages: store.topupPackages.filter((item) => item.enabled).map(publicPackage),
@@ -479,7 +490,8 @@ app.post('/api/orders', requireTelegram, (req, res) => {
 app.post('/api/tasks/:id/submit', requireTelegram, (req, res) => {
   const task = store.tasks.find((item) => item.id === req.params.id && item.enabled);
   if (!task) return res.status(404).json({ error: 'المهمة غير متاحة.' });
-  if (task.type === 'home_screen') return res.status(400).json({ error: 'تُكمل مهمة الاختصار تلقائيًا بعد تأكيد Telegram، ولا تقبل إثباتًا يدويًا.' });
+  if (task.type === 'home_screen') return res.status(410).json({ error: 'مهمة اختصار الشاشة الرئيسية متوقفة؛ سجلاتها التاريخية محفوظة.' });
+  if (task.type === 'telegram_membership') return res.status(400).json({ error: 'يجب استخدام زر التحقق من عضوية Telegram لهذه المهمة؛ لا تُقبل إثباتات يدوية.' });
   const proof = cleanText(req.body && req.body.proof, 500);
   if (proof.length < 4) return res.status(400).json({ error: 'أضف رابطًا أو وصفًا مختصرًا لإثبات إتمام المهمة.' });
   const existing = store.taskSubmissions.find((item) => item.taskId === task.id && item.userId === req.telegramUser.id && ['pending', 'approved'].includes(item.status));
@@ -495,39 +507,50 @@ app.post('/api/tasks/:id/submit', requireTelegram, (req, res) => {
   res.status(201).json({ ok: true, submission });
 });
 
-app.post('/api/tasks/home-screen/complete', requireTelegram, async (req, res) => {
-  if (!firestorePersistence || typeof firestorePersistence.transaction !== 'function') return res.status(503).json({ error: 'هذه المكافأة تتطلب حفظًا دائمًا في Firestore.' });
-  if (req.body?.event !== 'homeScreenAdded' || !['missed', 'unknown'].includes(req.body?.statusBeforeAdd)) return res.status(400).json({ error: 'لا تُمنح النقاط إلا بعد حدث تأكيد Telegram على محاولة مدعومة.' });
-  const task = store.tasks.find((item) => item.id === HOME_SCREEN_TASK_ID && item.type === 'home_screen' && item.enabled);
-  if (!task) return res.status(404).json({ error: 'مهمة الاختصار غير متاحة حاليًا.' });
+app.post('/api/tasks/home-screen/complete', requireTelegram, (_req, res) => {
+  res.status(410).json({ error: 'تم إيقاف مكافأة اختصار الشاشة الرئيسية. سجلات المكافآت السابقة محفوظة.' });
+});
+
+app.post('/api/tasks/:id/check-membership', requireTelegram, async (req, res) => {
+  const task = store.tasks.find((item) => item.id === req.params.id && item.enabled && item.type === 'telegram_membership');
+  if (!task) return res.status(404).json({ error: 'مهمة التحقق من العضوية غير متاحة.' });
+  if (!firestorePersistence || typeof firestorePersistence.transaction !== 'function') return res.status(503).json({ error: 'التحقق من المكافأة يحتاج إلى حفظ دائم في Firestore.' });
+  if (!process.env.TELEGRAM_BOT_TOKEN) return res.status(503).json({ error: 'إعداد بوت Telegram غير مكتمل؛ لم يتم التحقق ولم تُمنح نقاط.' });
+  if (hasCompletedTask(store, task.id, req.telegramUser.id)) {
+    return res.json({ ok: true, member: true, awarded: false, alreadyCompleted: true, balance: Number(store.users[req.telegramUser.id]?.points || 0) });
+  }
+
+  let member;
+  try {
+    member = await telegramApi('getChatMember', { chat_id: task.chatId, user_id: Number(req.telegramUser.id) });
+  } catch (error) {
+    console.error('Telegram membership check failed:', error.telegramDescription || error.message);
+    return res.status(502).json({ error: 'تعذر التحقق من العضوية عبر Telegram؛ لم تُمنح نقاط. تأكد من صحة معرّف الوجهة وأن @UrlHackerBot مشرف في القناة أو المجموعة، ثم أعد المحاولة.' });
+  }
+  const isMember = ['creator', 'administrator', 'member'].includes(member.status) || (member.status === 'restricted' && member.is_member === true);
+  if (!isMember) return res.json({ ok: true, member: false, awarded: false, alreadyCompleted: false });
+
   try {
     const transaction = await queueFirestoreTransaction(
-      (current) => applyHomeScreenCompletion(current, req.telegramUser),
+      (current) => applyTelegramMembershipCompletion(current, req.telegramUser, task.id, task.chatId),
       (committed) => {
         const result = committed && committed.result;
-        if (!result) return;
-        if (!Array.isArray(store.homeScreenCompletions)) store.homeScreenCompletions = [];
-        if (result.completion && !store.homeScreenCompletions.some((item) => item.id === req.telegramUser.id)) store.homeScreenCompletions.push(result.completion);
-        if (!result.awarded) return;
-        const currentUser = store.users[req.telegramUser.id];
-        if (currentUser) {
-          currentUser.points = Number(currentUser.points || 0) + result.rewardPoints;
-          currentUser.updatedAt = result.completedAt;
-        } else {
-          store.users[req.telegramUser.id] = result.user;
-        }
+        if (!result || !result.awarded) return;
+        store.users[req.telegramUser.id] = result.user;
+        if (!Array.isArray(store.taskCompletions)) store.taskCompletions = [];
+        if (!store.taskCompletions.some((item) => item.id === result.completion.id)) store.taskCompletions.push(result.completion);
         if (!store.pointsLedger.some((item) => item.id === result.entry.id)) store.pointsLedger.push(result.entry);
         if (!store.taskSubmissions.some((item) => item.id === result.submission.id)) store.taskSubmissions.push(result.submission);
       },
     );
     const result = transaction && transaction.result;
-    if (!result || result.unavailable) return res.status(409).json({ error: 'مهمة الاختصار غير مفعّلة أو إعداد مكافأتها غير صالح.' });
+    if (!result || result.unavailable) return res.status(409).json({ error: 'تغير إعداد المهمة أثناء التحقق أو أن المكافأة غير صالحة؛ لم تُمنح نقاط.' });
     res.json({
-      ok: true, awarded: Boolean(result.awarded), alreadyCompleted: Boolean(result.alreadyCompleted),
+      ok: true, member: true, awarded: Boolean(result.awarded), alreadyCompleted: Boolean(result.alreadyCompleted),
       rewardPoints: Number(result.rewardPoints || 0), balance: Number(store.users[req.telegramUser.id]?.points || 0),
     });
   } catch (error) {
-    console.error('Home-screen reward transaction failed:', error.message);
+    console.error('Telegram membership reward transaction failed:', error.message);
     res.status(503).json({ error: 'تعذر حفظ مكافأة المهمة في Firestore؛ لم يتم تأكيدها.' });
   }
 });
@@ -721,10 +744,12 @@ app.post('/api/admin/tasks', requireTelegram, requireAdmin, (req, res) => {
   const description = cleanText(req.body && req.body.description, 240);
   const actionUrl = cleanText(req.body && req.body.actionUrl, 500);
   const type = cleanText(req.body && req.body.type, 30);
+  const chatId = type === 'telegram_membership' ? normalizeTelegramChatId(req.body && req.body.chatId) : '';
   const rewardPoints = Number(req.body && req.body.rewardPoints);
-  if (!title || !['follow_channel', 'social_account'].includes(type) || !isHttpsUrl(actionUrl)) return res.status(400).json({ error: 'أدخل عنوان المهمة ونوعها ورابط HTTPS صالحًا.' });
+  if (!title || !['follow_channel', 'social_account', 'telegram_membership'].includes(type) || !isHttpsUrl(actionUrl)) return res.status(400).json({ error: 'أدخل عنوان المهمة ونوعها ورابط HTTPS صالحًا.' });
+  if (type === 'telegram_membership' && !chatId) return res.status(400).json({ error: 'أدخل @username للقناة أو المجموعة أو Chat ID رقميًا صحيحًا.' });
   if (!Number.isInteger(rewardPoints) || rewardPoints < 1 || rewardPoints > 100000) return res.status(400).json({ error: 'مكافأة المهمة يجب أن تكون من 1 إلى 100,000 نقطة.' });
-  const task = { id: makeId('task'), title, description, actionUrl, type, rewardPoints, enabled: true, createdAt: nowIso(), updatedAt: nowIso() };
+  const task = { id: makeId('task'), title, description, actionUrl, type, ...(type === 'telegram_membership' ? { chatId } : {}), rewardPoints, enabled: true, createdAt: nowIso(), updatedAt: nowIso() };
   store.tasks.push(task);
   persist();
   res.status(201).json({ ok: true, task });
@@ -733,23 +758,18 @@ app.post('/api/admin/tasks', requireTelegram, requireAdmin, (req, res) => {
 app.put('/api/admin/tasks/:id', requireTelegram, requireAdmin, (req, res) => {
   const task = store.tasks.find((item) => item.id === req.params.id);
   if (!task) return res.status(404).json({ error: 'المهمة غير موجودة.' });
-  if (task.type === 'home_screen') {
-    const rewardPoints = Number(req.body && req.body.rewardPoints);
-    if (!Number.isInteger(rewardPoints) || rewardPoints < 1 || rewardPoints > 100000) return res.status(400).json({ error: 'مكافأة المهمة يجب أن تكون من 1 إلى 100,000 نقطة.' });
-    task.rewardPoints = rewardPoints;
-    task.enabled = Boolean(req.body && req.body.enabled);
-    task.updatedAt = nowIso();
-    persist();
-    return res.json({ ok: true, task });
-  }
+  if (task.id === HOME_SCREEN_TASK_ID || task.type === 'home_screen') return res.status(410).json({ error: 'مهمة اختصار الشاشة الرئيسية متوقفة نهائيًا؛ السجلات التاريخية محفوظة.' });
   const title = cleanText(req.body && req.body.title, 80);
   const description = cleanText(req.body && req.body.description, 240);
   const actionUrl = cleanText(req.body && req.body.actionUrl, 500);
   const type = cleanText(req.body && req.body.type, 30);
+  const chatId = type === 'telegram_membership' ? normalizeTelegramChatId(req.body && req.body.chatId) : '';
   const rewardPoints = Number(req.body && req.body.rewardPoints);
-  if (!title || !['follow_channel', 'social_account'].includes(type) || !isHttpsUrl(actionUrl)) return res.status(400).json({ error: 'أدخل عنوان المهمة ونوعها ورابط HTTPS صالحًا.' });
+  if (!title || !['follow_channel', 'social_account', 'telegram_membership'].includes(type) || !isHttpsUrl(actionUrl)) return res.status(400).json({ error: 'أدخل عنوان المهمة ونوعها ورابط HTTPS صالحًا.' });
+  if (type === 'telegram_membership' && !chatId) return res.status(400).json({ error: 'أدخل @username للقناة أو المجموعة أو Chat ID رقميًا صحيحًا.' });
   if (!Number.isInteger(rewardPoints) || rewardPoints < 1 || rewardPoints > 100000) return res.status(400).json({ error: 'مكافأة المهمة يجب أن تكون من 1 إلى 100,000 نقطة.' });
   task.title = title; task.description = description; task.actionUrl = actionUrl; task.type = type; task.rewardPoints = rewardPoints;
+  if (type === 'telegram_membership') task.chatId = chatId; else delete task.chatId;
   task.enabled = Boolean(req.body && req.body.enabled); task.updatedAt = nowIso();
   persist();
   res.json({ ok: true, task });
@@ -759,6 +779,7 @@ app.post('/api/admin/task-submissions/:id/review', requireTelegram, requireAdmin
   const submission = store.taskSubmissions.find((item) => item.id === req.params.id);
   if (!submission) return res.status(404).json({ error: 'طلب المهمة غير موجود.' });
   if (submission.taskId === HOME_SCREEN_TASK_ID || submission.proof === 'Telegram homeScreenAdded event') return res.status(400).json({ error: 'مهمة الاختصار لا تُكافأ عبر المراجعة اليدوية.' });
+  if (submission.source === 'telegram_membership' || store.taskCompletions.some((item) => item.taskId === submission.taskId && item.userId === submission.userId)) return res.status(409).json({ error: 'هذه المهمة تحققت منها Telegram وصُرفت مكافأتها تلقائيًا.' });
   if (submission.status !== 'pending') return res.status(409).json({ error: 'تمت مراجعة هذا الطلب مسبقًا.' });
   const status = cleanText(req.body && req.body.status, 20);
   const reviewNote = cleanText(req.body && req.body.reviewNote, 160);
@@ -830,4 +851,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { app, initializeStore, persist, getStore: () => store, getPersistenceFailure: () => persistenceFailure, HOME_SCREEN_TASK_ID, applyHomeScreenCompletion };
+module.exports = { app, initializeStore, persist, getStore: () => store, getPersistenceFailure: () => persistenceFailure, HOME_SCREEN_TASK_ID, applyTelegramMembershipCompletion, normalizeTelegramChatId, hasCompletedTask };

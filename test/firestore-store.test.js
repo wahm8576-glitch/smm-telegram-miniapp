@@ -65,27 +65,35 @@ test('transaction commits separate records and operation IDs are idempotent', as
   assert.ok(firestore.store.has('_persistence/state'));
 });
 
-test('home-screen completion records persist by Telegram ID and reject duplicate IDs', async () => {
+test('legacy and Telegram task completion records persist and remain append-only', async () => {
   const firestore = new FakeFirestore();
   const persistence = createFirestorePersistence({ firestore, env: { NODE_ENV: 'development' } });
   const state = emptyState();
   state.tasks.push({ id: 'home-screen-shortcut', type: 'home_screen', rewardPoints: 10, enabled: true });
   state.homeScreenCompletions.push({ id: '8349168441', userId: '8349168441', taskId: 'home-screen-shortcut', rewardPoints: 10, sourceEvent: 'homeScreenAdded' });
+  state.tasks.push({ id: 'task_channel', type: 'telegram_membership', chatId: '@samplechannel', rewardPoints: 10, enabled: true });
+  state.taskCompletions.push({ id: 'telegram_membership_task_channel_42', userId: '42', taskId: 'task_channel', chatId: '@samplechannel', rewardPoints: 10, source: 'getChatMember' });
   await persistence.commit(state);
   assert.ok(firestore.store.has('homeScreenCompletions/8349168441'));
   const loaded = await persistence.load();
   assert.equal(loaded.homeScreenCompletions.length, 1);
   assert.equal(loaded.homeScreenCompletions[0].userId, '8349168441');
   assert.equal(loaded.tasks[0].id, 'home-screen-shortcut');
+  assert.equal(loaded.taskCompletions.length, 1);
+  assert.equal(loaded.taskCompletions[0].taskId, 'task_channel');
   const stale = structuredClone(loaded);
   stale.homeScreenCompletions = [];
+  stale.taskCompletions = [];
   await persistence.commit(stale);
   assert.equal((await persistence.load()).homeScreenCompletions.length, 1);
+  assert.equal((await persistence.load()).taskCompletions.length, 1);
   await persistence.transaction((current) => {
     current.homeScreenCompletions[0].rewardPoints = 999;
+    current.taskCompletions[0].rewardPoints = 999;
     return { state: current };
   });
   assert.equal((await persistence.load()).homeScreenCompletions[0].rewardPoints, 10);
+  assert.equal((await persistence.load()).taskCompletions[0].rewardPoints, 10);
   assert.throws(() => validateImportState({
     ...loaded,
     homeScreenCompletions: [

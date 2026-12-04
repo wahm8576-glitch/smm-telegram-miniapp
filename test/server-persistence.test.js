@@ -50,23 +50,30 @@ test('a rejected durable write is rejected immediately and subsequent writes rem
   assert.match(server.getPersistenceFailure().message, /fake Firestore outage/);
 });
 
-test('home-screen completion awards once and records a permanent completion and ledger entry', () => {
+test('Telegram membership award creates one completion and refuses duplicates', () => {
   const state = emptyState();
-  state.tasks.push({ id: server.HOME_SCREEN_TASK_ID, type: 'home_screen', rewardPoints: 10, enabled: true, title: 'Shortcut' });
+  state.tasks.push({ id: 'task_channel', type: 'telegram_membership', chatId: '@samplechannel', rewardPoints: 10, enabled: true, title: 'Join the channel' });
   const identity = { id: '8349168441', firstName: 'Test', username: 'tester', photoUrl: '' };
-  const first = server.applyHomeScreenCompletion(state, identity);
+  const first = server.applyTelegramMembershipCompletion(state, identity, 'task_channel', '@samplechannel');
   assert.equal(first.result.awarded, true);
   assert.equal(first.result.rewardPoints, 10);
   assert.equal(first.state.users['8349168441'].points, 10);
   assert.equal(first.state.pointsLedger.length, 1);
   assert.equal(first.state.taskSubmissions[0].status, 'approved');
-  assert.equal(first.state.homeScreenCompletions[0].id, '8349168441');
-  assert.equal(first.state.homeScreenCompletions[0].sourceEvent, 'homeScreenAdded');
+  assert.equal(first.state.taskCompletions[0].taskId, 'task_channel');
+  assert.equal(first.state.taskCompletions[0].source, 'getChatMember');
 
-  const duplicate = server.applyHomeScreenCompletion(first.state, identity);
+  const duplicate = server.applyTelegramMembershipCompletion(first.state, identity, 'task_channel', '@samplechannel');
   assert.equal(duplicate.result.awarded, false);
   assert.equal(duplicate.result.alreadyCompleted, true);
   assert.equal(duplicate.state.users['8349168441'].points, 10);
   assert.equal(duplicate.state.pointsLedger.length, 1);
-  assert.equal(duplicate.state.homeScreenCompletions.length, 1);
+  assert.equal(duplicate.state.taskCompletions.length, 1);
+});
+
+test('Telegram membership setup accepts public usernames or numeric chat IDs only', () => {
+  assert.equal(server.normalizeTelegramChatId('@samplechannel'), '@samplechannel');
+  assert.equal(server.normalizeTelegramChatId('-1001234567890'), '-1001234567890');
+  assert.equal(server.normalizeTelegramChatId('https://t.me/samplechannel'), '');
+  assert.equal(server.normalizeTelegramChatId('no'), '');
 });

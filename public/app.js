@@ -47,57 +47,30 @@
     storage_warning: 'Balances and orders are stored in Firestore. Scheduled backups are not enabled; avoid deleting data manually.',
     stars_webhook_warning: 'Do not enable top-ups until the bot webhook and pre_checkout_query, successful_payment, and TELEGRAM_WEBHOOK_SECRET have been verified.',
   });
+  const state = { initData: '', data: null, page: 'home', category: 'all', orderService: null, admin: null, adminTab: 'orders', language: 'ar', theme: 'light' };
   Object.assign(i18n.ar, {
-    tasks_desc: 'أكمل المهام بحسب تعليماتها. مكافأة الاختصار لا تُصرف إلا بعد تأكيد Telegram، وقد لا يصل التأكيد في بعض الأجهزة.',
-    task_home_screen: 'اختصار الشاشة الرئيسية', home_screen_add: 'أضف إلى الشاشة الرئيسية',
-    home_screen_title: 'إضافة SMM WAHM إلى الشاشة الرئيسية', home_screen_desc: 'أنشئ اختصارًا للتطبيق. تُمنح المكافأة مرة واحدة فقط بعد تأكيد Telegram.',
-    home_screen_unsupported: 'نسخة Telegram لديك لا تدعم فحص أو إضافة اختصار الشاشة الرئيسية؛ لم تُمنح نقاط.',
-    home_screen_unknown: 'تعذر على Telegram تحديد حالة الاختصار؛ لم تُمنح نقاط. حدّث Telegram أو جرّب لاحقًا.',
-    home_screen_already: 'يبدو أن الاختصار موجود مسبقًا. المكافأة مرة واحدة فقط ولا تُصرف بعد إضافة سابقة.',
-    home_screen_wait: 'إذا أظهر Telegram أن الاختصار غير موجود، أضفه من نافذته. تعتمد المكافأة على حدث homeScreenAdded الذي يصل للجهاز، وقد لا ترسله بعض الأجهزة. الحدث غير موقّع للخادم ويمكن تزويره من مستخدم متقدم، لكن المكافأة تُصرف مرة واحدة لكل حساب.',
-    home_screen_waiting: 'بانتظار تأكيد Telegram لإضافة الاختصار…',
-    home_screen_no_event: 'لم يصل تأكيد Telegram، لذلك لم تُمنح نقاط. قد لا تُرسل بعض الأجهزة حدث التأكيد.',
-    home_screen_awarded: 'أكد Telegram إضافة الاختصار؛ أُضيفت {points} نقطة إلى رصيدك.',
-    home_screen_duplicate: 'سبق صرف مكافأة الاختصار لهذا الحساب.',
-    home_screen_error: 'تعذر حفظ المكافأة في Firestore؛ لم يتم تأكيدها. تواصل مع الإدارة قبل المحاولة مجددًا.',
-    home_screen_admin_note: 'مهمة نظام تلقائية: العنوان والتعليمات ثابتة. يمكنك تعديل المكافأة وتفعيل المهمة أو إيقافها.',
+    tasks_desc: 'انضم إلى القناة أو المجموعة المطلوبة ثم تحقق من عضويتك تلقائيًا للحصول على النقاط.',
+    task_membership: 'عضوية Telegram', join_task: 'انضم للقناة أو المجموعة', verify_membership: 'تحقق من الاشتراك',
+    membership_hint: 'بعد الانضمام، ارجع واضغط «تحقق من الاشتراك». تُمنح النقاط فقط بعد تأكيد Telegram.',
+    membership_not_joined: 'لم يؤكد Telegram اشتراكك بعد. انضم أولًا ثم أعد التحقق.',
+    membership_awarded: 'تم التحقق! أُضيفت {points} نقطة إلى رصيدك.',
+    membership_already: 'سبق إكمال هذه المهمة وصُرفت مكافأتها.',
+    membership_admin_note: 'مهم: أضف @UrlHackerBot مشرفًا في القناة أو المجموعة المستهدفة. Telegram لا يضمن فحص عضوية المستخدمين الآخرين عبر getChatMember ما لم يكن البوت مشرفًا. عند تعذر الفحص لن تُمنح نقاط.',
+    membership_chat_id: 'معرّف القناة/المجموعة', membership_chat_help: 'أدخل @username العام أو Chat ID الرقمي، وليس رابط الدعوة.',
+    legacy_task_note: 'مهمة اختصار الشاشة الرئيسية متوقفة. السجلات التاريخية محفوظة ولا يمكن إعادة تفعيلها.',
+    task_url: 'رابط الانضمام أو فتح المهمة',
   });
   Object.assign(i18n.en, {
-    tasks_desc: 'Complete each task as instructed. The shortcut reward is granted only after Telegram confirms it, and some devices may not send that confirmation.',
-    task_home_screen: 'Home-screen shortcut', home_screen_add: 'Add to home screen',
-    home_screen_title: 'Add SMM WAHM to your home screen', home_screen_desc: 'Create an app shortcut. The reward is granted once, after Telegram confirms it.',
-    home_screen_unsupported: 'Your Telegram version does not support checking or adding a home-screen shortcut. No points were awarded.',
-    home_screen_unknown: 'Telegram could not determine the shortcut status. No points were awarded. Update Telegram or try again later.',
-    home_screen_already: 'The shortcut appears to already exist. This reward is one-time and is not granted for a previous addition.',
-    home_screen_wait: 'If Telegram reports that the shortcut is missing, add it from its prompt. The reward depends on the homeScreenAdded event received by the device, which some devices may not send. The event is not signed for server verification and an advanced user can spoof it, but the reward is limited to once per account.',
-    home_screen_waiting: 'Waiting for Telegram to confirm the shortcut…',
-    home_screen_no_event: 'Telegram did not send confirmation, so no points were awarded. Some devices may omit the confirmation event.',
-    home_screen_awarded: 'Telegram confirmed the shortcut; {points} points were added to your balance.',
-    home_screen_duplicate: 'The shortcut reward was already granted to this account.',
-    home_screen_error: 'Firestore could not save the reward, so it was not confirmed. Contact the admin before trying again.',
-    home_screen_admin_note: 'Automatic system task: title and instructions are fixed. You can change the reward and enable or disable the task.',
-  });
-
-  const state = { initData: '', data: null, page: 'home', category: 'all', orderService: null, admin: null, adminTab: 'orders', language: 'ar', theme: 'light', homeScreenPending: false };
-  Object.assign(i18n.ar, {
-    home_screen_unsupported: 'Telegram على هذه المنصة لا يدعم واجهة الاختصار. لم تُمنح نقاط؛ حدّث Telegram وافتح التطبيق من داخله، واتبع إرشادات جهازك أدناه.',
-    home_screen_unknown_trying: 'Telegram يدعم الإضافة لكنه لا يستطيع تحديد إن كان الاختصار موجودًا. سنحاول فتح نافذة الإضافة؛ لا تُمنح النقاط إلا بعد حدث التأكيد.',
-    home_screen_fallback_ios: 'iPhone أو iPad: افتح المهمة من تطبيق Telegram الرسمي وحدّثه إلى أحدث إصدار، ثم جرّب زر الإضافة. إذا بقيت الحالة unsupported فلا تدعم هذه النسخة أو المنصة الإضافة؛ لا يمكن اعتماد إضافة يدوية للمكافأة.',
-    home_screen_fallback_android: 'Android: افتح المهمة من تطبيق Telegram الرسمي، لا من متصفح خارجي، وحدّثه إلى أحدث إصدار ثم جرّب زر الإضافة. إذا بقيت الحالة unsupported فلا تدعم هذه النسخة أو المنصة الإضافة؛ لا يمكن اعتماد إضافة يدوية للمكافأة.',
-    home_screen_fallback_desktop: 'سطح المكتب أو Telegram Web: اختصارات Mini Apps موجّهة أساسًا للشاشة الرئيسية على الهاتف. افتح المهمة من تطبيق Telegram على iPhone أو Android؛ اختصار المتصفح لا يرسل تأكيد Telegram ولا يمنح نقاطًا.',
-    home_screen_fallback_other: 'استخدم أحدث تطبيق Telegram الرسمي على هاتف iOS أو Android وافتح المهمة من داخله. لا تُمنح النقاط إلا مع حدث homeScreenAdded؛ اختصار المتصفح ليس بديلًا للتأكيد.',
-    home_screen_wait: 'عند الحالة missed أو unknown سنحاول أداة الإضافة الرسمية. قد لا يصل حدث homeScreenAdded حتى بعد نجاح الإضافة. الدعم يختلف حسب إصدار Telegram والمنصة؛ والحدث غير موقّع للخادم ويمكن لمستخدم متقدم تزويره مرة واحدة لكل حساب.',
-    home_screen_no_event: 'لم يصل تأكيد Telegram خلال المهلة، لذلك لم تُمنح نقاط. قد لا ترسل بعض الأجهزة الحدث حتى إذا أُضيف الاختصار.',
-  });
-  Object.assign(i18n.en, {
-    home_screen_unsupported: 'This Telegram client/platform reports home-screen shortcuts as unsupported. No points were awarded. Update Telegram, open the Mini App inside it, and follow the device guidance below.',
-    home_screen_unknown_trying: 'Telegram supports shortcuts but cannot tell whether one already exists. We will try the add prompt; points are granted only after Telegram sends its confirmation event.',
-    home_screen_fallback_ios: 'iPhone or iPad: open this task in the official Telegram app, update Telegram to the latest version, then try the add button. If it still reports unsupported, this client/platform does not expose the feature; manual installation cannot qualify for the reward.',
-    home_screen_fallback_android: 'Android: open this task in the official Telegram app, not an external browser, update Telegram to the latest version, then try the add button. If it still reports unsupported, this client/platform does not expose the feature; manual installation cannot qualify for the reward.',
-    home_screen_fallback_desktop: 'Desktop or Telegram Web: Mini App shortcuts are primarily for mobile home screens. Open this task in Telegram on iPhone or Android; a browser shortcut does not send Telegram confirmation and cannot earn points.',
-    home_screen_fallback_other: 'Use the latest official Telegram app on an iOS or Android phone and open the task inside it. Points require the homeScreenAdded event; a browser shortcut is not a substitute for Telegram confirmation.',
-    home_screen_wait: 'For missed or unknown status, we will try Telegram’s official add flow. The homeScreenAdded event may not arrive even if the shortcut is added. Support varies by Telegram version and platform; the event is not signed for the server and an advanced user could spoof it once per account.',
-    home_screen_no_event: 'Telegram did not send confirmation before the timeout, so no points were awarded. Some devices may omit the event even if the shortcut was added.',
+    tasks_desc: 'Join the requested channel or group, then verify your membership automatically to earn points.',
+    task_membership: 'Telegram membership', join_task: 'Join the channel or group', verify_membership: 'Verify membership',
+    membership_hint: 'After joining, return and tap “Verify membership.” Points are awarded only after Telegram confirms.',
+    membership_not_joined: 'Telegram has not confirmed your membership yet. Join first, then check again.',
+    membership_awarded: 'Verified! {points} points were added to your balance.',
+    membership_already: 'This task is already complete and its reward has been credited.',
+    membership_admin_note: 'Important: Make @UrlHackerBot an administrator in the target channel or group. Telegram does not guarantee getChatMember checks for other users unless the bot is an administrator. No points are awarded if verification fails.',
+    membership_chat_id: 'Channel/group identifier', membership_chat_help: 'Enter the public @username or numeric Chat ID, not the invite link.',
+    legacy_task_note: 'The home-screen shortcut task is disabled. Historical records are preserved and it cannot be re-enabled.',
+    task_url: 'Join link or task URL',
   });
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
@@ -322,130 +295,37 @@
   function latestSubmission(taskId) {
     return (state.data.mySubmissions || []).filter((item) => item.taskId === taskId).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))[0];
   }
-  function homeScreenFallbackKey() {
-    const platform = String(tg?.platform || '').toLowerCase();
-    const userAgent = String(navigator.userAgent || '').toLowerCase();
-    if (platform === 'ios' || /iphone|ipad|ipod/.test(userAgent)) return 'home_screen_fallback_ios';
-    if (platform === 'android' || /android/.test(userAgent)) return 'home_screen_fallback_android';
-    if (['macos', 'tdesktop', 'weba', 'webk', 'web', 'windows', 'linux', 'unigram'].includes(platform) || !/mobile|iphone|ipad|android/.test(userAgent)) return 'home_screen_fallback_desktop';
-    return 'home_screen_fallback_other';
-  }
-  function setHomeScreenHelp(message) {
-    const help = $('[data-home-screen-help]');
-    if (help) help.textContent = message;
-  }
-  function hasHomeScreenApi() {
-    if (typeof tg?.checkHomeScreenStatus !== 'function' || typeof tg?.addToHomeScreen !== 'function' || typeof tg?.onEvent !== 'function' || typeof tg?.offEvent !== 'function') return false;
-    if (typeof tg.isVersionAtLeast === 'function') {
-      try { if (!tg.isVersionAtLeast('8.0')) return false; } catch (_) { /* use feature detection if version detection is unavailable */ }
-    }
-    return true;
-  }
-  function checkHomeScreenStatus() {
-    return new Promise((resolve) => {
-      if (!hasHomeScreenApi()) return resolve('unsupported');
-      let settled = false;
-      const finish = (status) => {
-        if (settled) return;
-        settled = true;
-        clearTimeout(timer);
-        resolve(['added', 'missed', 'unsupported', 'unknown'].includes(status) ? status : 'unknown');
-      };
-      const timer = setTimeout(() => finish('unknown'), 5000);
-      try {
-        const returned = tg.checkHomeScreenStatus((status) => finish(status));
-        if (typeof returned === 'string') finish(returned);
-      } catch (_) { finish('unknown'); }
-    });
-  }
-  async function requestHomeScreenAdd(button) {
-    if (state.homeScreenPending) return;
-    if (!hasHomeScreenApi()) {
-      setHomeScreenHelp(`${t('home_screen_unsupported')} ${t(homeScreenFallbackKey())}`);
-      showToast(t('home_screen_unsupported'), true);
-      return;
-    }
-    state.homeScreenPending = true;
-    button.disabled = true;
-    const status = await checkHomeScreenStatus();
-    if (status !== 'missed' && status !== 'unknown') {
-      state.homeScreenPending = false;
-      button.disabled = false;
-      const message = t(status === 'added' ? 'home_screen_already' : 'home_screen_unsupported');
-      setHomeScreenHelp(`${message} ${t(homeScreenFallbackKey())}`);
-      showToast(message, true);
-      return;
-    }
-    if (status === 'unknown') {
-      const message = t('home_screen_unknown_trying');
-      setHomeScreenHelp(`${message} ${t(homeScreenFallbackKey())}`);
-      showToast(message);
-    }
-    let received = false;
-    let timeout;
-    let listening = false;
-    const stopListening = () => {
-      clearTimeout(timeout);
-      if (listening) {
-        try { tg.offEvent('homeScreenAdded', onAdded); } catch (_) { /* cleanup must not block state reset */ }
-        listening = false;
-      }
-      state.homeScreenPending = false;
-      if (button.isConnected) button.disabled = false;
-    };
-    const onAdded = async () => {
-      if (received) return;
-      received = true;
-      stopListening();
-      setHomeScreenHelp(t('home_screen_waiting'));
-      showToast(t('home_screen_waiting'));
-      try {
-        const result = await api('/api/tasks/home-screen/complete', {
-          method: 'POST', body: JSON.stringify({ event: 'homeScreenAdded', statusBeforeAdd: status }),
-        });
-        await reloadData();
-        render();
-        showToast(result.awarded ? t('home_screen_awarded', { points: num(result.rewardPoints) }) : t('home_screen_duplicate'));
-      } catch (error) {
-        setHomeScreenHelp(error.message || t('home_screen_error'));
-        try { await reloadData(); render(); } catch (_) { /* retain the task explanation if refresh is unavailable */ }
-        showToast(error.message || t('home_screen_error'), true);
-      }
-    };
-    try {
-      tg.onEvent('homeScreenAdded', onAdded);
-      listening = true;
-      timeout = setTimeout(() => {
-        if (received) return;
-        stopListening();
-        setHomeScreenHelp(`${t('home_screen_no_event')} ${t(homeScreenFallbackKey())}`);
-        showToast(t('home_screen_no_event'), true);
-      }, 60000);
-      if (status === 'missed') showToast(t('home_screen_waiting'));
-      tg.addToHomeScreen();
-    } catch (_) {
-      stopListening();
-      setHomeScreenHelp(`${t('home_screen_unsupported')} ${t(homeScreenFallbackKey())}`);
-      showToast(t('home_screen_unsupported'), true);
-    }
-  }
   function renderTasks() {
     const tasks = state.data.tasks || [];
     pageContent.innerHTML = `<section class="page-heading"><span class="eyebrow">${escapeHTML(t('reward'))}</span><h1>${escapeHTML(t('tasks_title'))}</h1><p>${escapeHTML(t('tasks_desc'))}</p></section>
       ${tasks.length ? `<div class="task-list">${tasks.map((task) => {
         const submission = latestSubmission(task.id);
-        const isHomeScreen = task.type === 'home_screen';
-        const homeCompleted = isHomeScreen && Boolean(task.completed);
-        const locked = homeCompleted || submission && ['pending', 'approved'].includes(submission.status);
+        const isMembership = task.type === 'telegram_membership';
+        const completed = isMembership && Boolean(task.completed);
+        const locked = completed || (!isMembership && submission && ['pending', 'approved'].includes(submission.status));
         const status = submission ? submission.status === 'approved' ? t('task_approved') : submission.status === 'pending' ? t('task_pending') : t('task_rejected') : '';
-        return `<article class="task-card"><div class="task-card-top"><span class="task-icon">${isHomeScreen ? icon('plus') : task.type === 'follow_channel' ? icon('users') : icon('referral')}</span><span class="reward-pill">+${num(task.rewardPoints)} ${escapeHTML(t('points'))}</span></div>
-          <div class="task-type">${escapeHTML(isHomeScreen ? t('task_home_screen') : task.type === 'follow_channel' ? t('task_follow') : t('task_social'))}</div><h2>${escapeHTML(isHomeScreen ? t('home_screen_title') : task.title)}</h2><p>${escapeHTML(isHomeScreen ? t('home_screen_desc') : task.description || '')}</p>
-          ${isHomeScreen ? `<button class="secondary-button" type="button" data-home-screen-add ${homeCompleted ? 'disabled' : ''}>${escapeHTML(homeCompleted ? t('task_approved') : t('home_screen_add'))} ${icon('arrow')}</button><div class="hint-box home-screen-note" data-home-screen-help>${escapeHTML(t('home_screen_wait'))} ${escapeHTML(t(homeScreenFallbackKey()))}</div>` : `<a class="secondary-button" href="${escapeHTML(task.actionUrl)}" target="_blank" rel="noopener noreferrer">${escapeHTML(t('open_task'))} ${icon('arrow')}</a>`}
-          ${homeCompleted ? `<div class="task-status status-approved">${escapeHTML(t('task_approved'))}</div>` : submission && !isHomeScreen ? `<div class="task-status status-${escapeHTML(submission.status)}">${escapeHTML(status)}</div>` : ''}
-          ${isHomeScreen || locked ? '' : `<form class="task-proof-form" data-task-proof="${escapeHTML(task.id)}"><label>${escapeHTML(t('proof'))}<input name="proof" required maxlength="500" value="" placeholder="https://…"></label><button class="primary-button compact" type="submit">${escapeHTML(t('submit_proof'))}</button></form>`}
+        const typeLabel = isMembership ? t('task_membership') : task.type === 'follow_channel' ? t('task_follow') : t('task_social');
+        return `<article class="task-card"><div class="task-card-top"><span class="task-icon">${icon(isMembership || task.type === 'follow_channel' ? 'users' : 'referral')}</span><span class="reward-pill">+${num(task.rewardPoints)} ${escapeHTML(t('points'))}</span></div>
+          <div class="task-type">${escapeHTML(typeLabel)}</div><h2>${escapeHTML(task.title)}</h2><p>${escapeHTML(task.description || '')}</p>
+          ${isMembership ? `<a class="secondary-button" href="${escapeHTML(task.actionUrl)}" target="_blank" rel="noopener noreferrer">${escapeHTML(t('join_task'))} ${icon('arrow')}</a><button class="primary-button compact" type="button" data-check-membership="${escapeHTML(task.id)}" ${completed ? 'disabled' : ''}>${escapeHTML(completed ? t('task_approved') : t('verify_membership'))}</button><div class="hint-box">${escapeHTML(t('membership_hint'))}</div>` : `<a class="secondary-button" href="${escapeHTML(task.actionUrl)}" target="_blank" rel="noopener noreferrer">${escapeHTML(t('open_task'))} ${icon('arrow')}</a>`}
+          ${completed ? `<div class="task-status status-approved">${escapeHTML(t('task_approved'))}</div>` : submission && !isMembership ? `<div class="task-status status-${escapeHTML(submission.status)}">${escapeHTML(status)}</div>` : ''}
+          ${isMembership || locked ? '' : `<form class="task-proof-form" data-task-proof="${escapeHTML(task.id)}"><label>${escapeHTML(t('proof'))}<input name="proof" required maxlength="500" value="" placeholder="https://…"></label><button class="primary-button compact" type="submit">${escapeHTML(t('submit_proof'))}</button></form>`}
         </article>`;
       }).join('')}</div>` : `<div class="empty-card"><span class="empty-icon">${icon('check')}</span><strong>${escapeHTML(t('no_tasks'))}</strong></div>`}`;
-    $$('[data-home-screen-add]').forEach((button) => button.addEventListener('click', () => requestHomeScreenAdd(button)));
+    $$('[data-check-membership]').forEach((button) => button.addEventListener('click', async () => {
+      button.disabled = true;
+      try {
+        const result = await api(`/api/tasks/${encodeURIComponent(button.dataset.checkMembership)}/check-membership`, { method: 'POST', body: '{}' });
+        if (!result.member) {
+          showToast(t('membership_not_joined'), true);
+          button.disabled = false;
+          return;
+        }
+        await reloadData();
+        renderTasks();
+        showToast(result.awarded ? t('membership_awarded', { points: num(result.rewardPoints) }) : t('membership_already'));
+      } catch (error) { showToast(error.message, true); button.disabled = false; }
+    }));
     $$('[data-task-proof]').forEach((form) => form.addEventListener('submit', async (event) => {
       event.preventDefault(); const button = $('button[type="submit"]', form); button.disabled = true;
       try {
@@ -558,20 +438,18 @@
   function adminTasksPanel() {
     const tasks = state.admin.tasks || [];
     const submissions = (state.admin.taskSubmissions || []).filter((item) => item.status === 'pending');
-    const taskForm = (task = null) => task?.type === 'home_screen' ? `<form class="admin-task-form editing-task" data-task-edit="${escapeHTML(task.id)}"><div class="hint-box">${escapeHTML(t('home_screen_admin_note'))}</div>
-      <label>${escapeHTML(t('task_reward'))}<input name="rewardPoints" type="number" min="1" max="100000" required value="${Number(task.rewardPoints || 10)}"></label>
-      <label class="switch-row"><span>${escapeHTML(t('enabled'))}</span><input type="checkbox" name="enabled" ${task.enabled ? 'checked' : ''}><i></i></label>
-      <button class="primary-button compact" type="submit">${escapeHTML(t('save_task'))}</button></form>` : `<form class="admin-task-form ${task ? 'editing-task' : ''}" ${task ? `data-task-edit="${escapeHTML(task.id)}"` : 'id="adminTaskForm"'}>
+    const taskForm = (task = null) => `<form class="admin-task-form ${task ? 'editing-task' : ''}" ${task ? `data-task-edit="${escapeHTML(task.id)}"` : 'id="adminTaskForm"'}>
       <label>${escapeHTML(t('task_title'))}<input name="title" required maxlength="80" value="${escapeHTML(task?.title || '')}"></label>
-      <label>${escapeHTML(t('task_type'))}<select name="type"><option value="follow_channel" ${task?.type === 'follow_channel' ? 'selected' : ''}>${escapeHTML(t('channel_task'))}</option><option value="social_account" ${task?.type === 'social_account' ? 'selected' : ''}>${escapeHTML(t('social_task'))}</option></select></label>
+      <label>${escapeHTML(t('task_type'))}<select name="type"><option value="follow_channel" ${task?.type === 'follow_channel' ? 'selected' : ''}>${escapeHTML(t('channel_task'))}</option><option value="social_account" ${task?.type === 'social_account' ? 'selected' : ''}>${escapeHTML(t('social_task'))}</option><option value="telegram_membership" ${task?.type === 'telegram_membership' ? 'selected' : ''}>${escapeHTML(t('task_membership'))}</option></select></label>
       <label>${escapeHTML(t('task_description'))}<textarea name="description" maxlength="240" rows="2">${escapeHTML(task?.description || '')}</textarea></label>
       <label>${escapeHTML(t('task_url'))}<input name="actionUrl" required type="url" dir="ltr" value="${escapeHTML(task?.actionUrl || '')}" placeholder="https://…"></label>
+      <label class="membership-chat-config" ${task?.type === 'telegram_membership' ? '' : 'hidden'}>${escapeHTML(t('membership_chat_id'))}<input name="chatId" dir="ltr" value="${escapeHTML(task?.chatId || '')}" placeholder="@channelname أو -1001234567890" ${task?.type === 'telegram_membership' ? 'required' : ''}><small>${escapeHTML(t('membership_chat_help'))}</small></label>
       <label>${escapeHTML(t('task_reward'))}<input name="rewardPoints" type="number" min="1" max="100000" required value="${Number(task?.rewardPoints || 10)}"></label>
       ${task ? `<label class="switch-row"><span>${escapeHTML(t('enabled'))}</span><input type="checkbox" name="enabled" ${task.enabled ? 'checked' : ''}><i></i></label>` : ''}
       <button class="primary-button compact" type="submit">${escapeHTML(task ? t('save_task') : t('create_task'))}</button>
     </form>`;
-    return `<section class="form-card"><div class="form-title"><div><span class="eyebrow">${escapeHTML(t('tasks'))}</span><h2>${escapeHTML(t('add_task'))}</h2></div></div>${taskForm()}</section>
-      <section class="section-block"><div class="section-heading"><div><span class="eyebrow">${escapeHTML(t('tasks'))}</span><h2>${escapeHTML(t('tab_tasks'))} · ${num(tasks.length)}</h2></div></div>${tasks.length ? `<div class="admin-task-list">${tasks.map((task) => `<article class="admin-task-card"><div class="task-card-top"><span class="task-type">${escapeHTML(task.type === 'home_screen' ? t('task_home_screen') : task.type === 'follow_channel' ? t('task_follow') : t('task_social'))}</span><span class="reward-pill">+${num(task.rewardPoints)} ${escapeHTML(t('points'))}</span></div><h3>${escapeHTML(task.type === 'home_screen' ? t('home_screen_title') : task.title)}</h3>${taskForm(task)}</article>`).join('')}</div>` : `<div class="empty-card slim"><p>${escapeHTML(t('empty'))}</p></div>`}</section>
+    return `<section class="form-card"><div class="form-title"><div><span class="eyebrow">${escapeHTML(t('tasks'))}</span><h2>${escapeHTML(t('add_task'))}</h2></div></div><div class="hint-box warning-box">${escapeHTML(t('membership_admin_note'))}</div>${taskForm()}</section>
+      <section class="section-block"><div class="section-heading"><div><span class="eyebrow">${escapeHTML(t('tasks'))}</span><h2>${escapeHTML(t('tab_tasks'))} · ${num(tasks.length)}</h2></div></div>${tasks.length ? `<div class="admin-task-list">${tasks.map((task) => task.type === 'home_screen' ? `<article class="admin-task-card"><div class="task-type">${escapeHTML(lang('اختصار الشاشة الرئيسية (موقوف)', 'Home-screen shortcut (disabled)'))}</div><div class="hint-box">${escapeHTML(t('legacy_task_note'))}</div></article>` : `<article class="admin-task-card"><div class="task-card-top"><span class="task-type">${escapeHTML(task.type === 'telegram_membership' ? t('task_membership') : task.type === 'follow_channel' ? t('task_follow') : t('task_social'))}</span><span class="reward-pill">+${num(task.rewardPoints)} ${escapeHTML(t('points'))}</span></div><h3>${escapeHTML(task.title)}</h3>${taskForm(task)}</article>`).join('')}</div>` : `<div class="empty-card slim"><p>${escapeHTML(t('empty'))}</p></div>`}</section>
       <section class="section-block"><div class="section-heading"><div><span class="eyebrow">${escapeHTML(t('submissions'))}</span><h2>${escapeHTML(t('submissions'))} · ${num(submissions.length)}</h2></div></div>${submissions.length ? `<div class="submission-list">${submissions.map((item) => `<article class="submission-card"><div class="submission-head"><strong>${escapeHTML(item.taskTitle)}</strong><span>${escapeHTML(item.displayName || item.userId)} · ${escapeHTML(item.username ? '@' + item.username : item.userId)}</span></div><a href="${/^https:\/\//i.test(item.proof) ? escapeHTML(item.proof) : '#'}" ${/^https:\/\//i.test(item.proof) ? 'target="_blank" rel="noopener noreferrer"' : ''}>${escapeHTML(item.proof)}</a><time>${escapeHTML(formatDate(item.createdAt))}</time><div class="review-actions"><input data-review-note="${escapeHTML(item.id)}" maxlength="160" placeholder="${escapeHTML(t('review_note'))}"><button class="approve-button" data-review="approved" data-submission="${escapeHTML(item.id)}">${escapeHTML(t('approve'))}</button><button class="reject-button" data-review="rejected" data-submission="${escapeHTML(item.id)}">${escapeHTML(t('reject'))}</button></div></article>`).join('')}</div>` : `<div class="empty-card slim"><p>${escapeHTML(t('no_submissions'))}</p></div>`}</section>`;
   }
   function adminSettingsPanel() {
@@ -629,6 +507,20 @@
       try { await api(`/api/admin/topup-packages/${encodeURIComponent(form.dataset.editPackage)}`, { method: 'PUT', body: JSON.stringify(payload) }); await refreshAdmin(); renderAdmin(); showToast(t('package_created')); }
       catch (error) { showToast(error.message, true); button.disabled = false; }
     }));
+    $$('.admin-task-form').forEach((form) => {
+      const typeSelect = $('[name="type"]', form);
+      const chatInput = $('[name="chatId"]', form);
+      const chatConfig = $('.membership-chat-config', form);
+      if (!typeSelect || !chatInput || !chatConfig) return;
+      const syncChatConfig = () => {
+        const required = typeSelect.value === 'telegram_membership';
+        chatConfig.hidden = !required;
+        chatInput.required = required;
+        if (!required) chatInput.value = '';
+      };
+      typeSelect.addEventListener('change', syncChatConfig);
+      syncChatConfig();
+    });
     const taskForm = $('#adminTaskForm');
     if (taskForm) taskForm.addEventListener('submit', async (event) => {
       event.preventDefault(); const button = $('button[type="submit"]', taskForm); button.disabled = true;
