@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: wahm-smm-miniapp
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: DATA_FILE
+        value: ./data/store.json
