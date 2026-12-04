@@ -164,6 +164,16 @@
       try { await api(`/api/admin/services/${encodeURIComponent(service.id)}`, { method: 'PUT', body: JSON.stringify({ ...service, enabled: !service.enabled }) }); await reloadAdmin(); renderAdmin(); showToast(service.enabled ? 'تم إيقاف الخدمة.' : 'تم تفعيل الخدمة.'); }
       catch (error) { showToast(error.message, true); }
     }));
+    $$('[data-edit-service]').forEach((form) => form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const button = $('button[type="submit"]', form); button.disabled = true;
+      const service = state.admin.services.find((item) => item.id === form.dataset.editService);
+      const payload = Object.fromEntries(new FormData(form).entries());
+      try {
+        await api(`/api/admin/services/${encodeURIComponent(service.id)}`, { method: 'PUT', body: JSON.stringify({ name: payload.name, category: payload.category, description: payload.description, enabled: service.enabled }) });
+        await reloadAdmin(); renderAdmin(); showToast('تم حفظ تعديلات الخدمة.');
+      } catch (error) { showToast(error.message, true); button.disabled = false; }
+    }));
     const serviceForm = $('#adminServiceForm');
     if (serviceForm) serviceForm.addEventListener('submit', async (event) => {
       event.preventDefault(); const button = $('button[type="submit"]', serviceForm); button.disabled = true;
@@ -184,7 +194,7 @@
   }
   function adminServicesPanel() {
     return `<section class="form-card"><div class="form-title"><div><span class="eyebrow">إضافة إلى الكتالوج</span><h2>خدمة جديدة</h2></div></div><form id="adminServiceForm"><label>اسم الخدمة<input name="name" required maxlength="80" placeholder="مثال: خدمة تفاعل"></label><label>القسم<select name="category">${state.data.categories.map((item) => `<option value="${escapeHTML(item.id)}">${escapeHTML(item.name)}</option>`).join('')}</select></label><label>وصف مختصر<input name="description" maxlength="240" placeholder="التفاصيل التي تظهر للعميل"></label><button class="primary-button" type="submit">إضافة الخدمة <span>←</span></button></form></section>
-      <section class="section-block"><div class="section-heading"><div><span class="eyebrow">إدارة الكتالوج</span><h2>الخدمات المضافة</h2></div></div>${state.admin.services.length ? `<div class="service-list">${state.admin.services.map((service) => `<article class="service-card admin-service"><div class="service-info"><div class="service-heading"><strong>${escapeHTML(service.name)}</strong><span class="tag">${escapeHTML(categoryName(service.category))}</span></div><p>${escapeHTML(service.description || 'بدون وصف')}</p></div><button class="toggle-button ${service.enabled ? '' : 'off'}" data-toggle-service="${escapeHTML(service.id)}">${service.enabled ? 'مفعّلة' : 'متوقفة'}</button></article>`).join('')}</div>` : `<div class="empty-card slim"><p>أضف أول خدمة من النموذج أعلاه.</p></div>`}</section>`;
+      <section class="section-block"><div class="section-heading"><div><span class="eyebrow">إدارة الكتالوج</span><h2>الخدمات المضافة</h2></div></div>${state.admin.services.length ? `<div class="service-list">${state.admin.services.map((service) => `<article class="service-card admin-service"><div class="service-info"><div class="service-heading"><strong>${escapeHTML(service.name)}</strong><span class="tag">${escapeHTML(categoryName(service.category))}</span></div><p>${escapeHTML(service.description || 'بدون وصف')}</p><form class="admin-service-edit" data-edit-service="${escapeHTML(service.id)}"><label>اسم الخدمة<input name="name" required maxlength="80" value="${escapeHTML(service.name)}"></label><label>القسم<select name="category">${state.data.categories.map((item) => `<option value="${escapeHTML(item.id)}" ${item.id === service.category ? 'selected' : ''}>${escapeHTML(item.name)}</option>`).join('')}</select></label><label>الوصف<input name="description" maxlength="240" value="${escapeHTML(service.description || '')}"></label><button class="primary-button compact" type="submit">حفظ التعديلات <span>←</span></button></form></div><button class="toggle-button ${service.enabled ? '' : 'off'}" data-toggle-service="${escapeHTML(service.id)}">${service.enabled ? 'مفعّلة' : 'متوقفة'}</button></article>`).join('')}</div>` : `<div class="empty-card slim"><p>أضف أول خدمة من النموذج أعلاه.</p></div>`}</section>`;
   }
   function adminPointsPanel() {
     const users = state.admin.users;
