@@ -27,7 +27,7 @@ Open the app through its Telegram Web App context. Protected API requests requir
 Configure these values in the hosting service before relying on protected production data:
 
 - `TELEGRAM_BOT_TOKEN`: the bot token for this Mini App.
-- `PROVIDER_SETTINGS_SECRET`: a random secret with at least 16 characters. It is used to encrypt provider API keys at rest. Back up this value securely; changing it makes existing encrypted keys unreadable.
+- `PROVIDER_SETTINGS_SECRET_FILE`: path to a secret file containing a random encryption secret of at least 16 characters; alternatively set `PROVIDER_SETTINGS_SECRET` directly. Back up the secret securely: changing it makes existing encrypted keys unreadable.
 - `TELEGRAM_WEBHOOK_SECRET`: a random webhook secret matching Telegram's secret-token character restrictions. Telegram Stars payment confirmation is disabled until this is set and payment updates reach this app's webhook.
 - `TELEGRAM_STARS_ENABLED`: keep this `false` until the payment webhook has been configured and verified; set it to `true` only after successful payment updates are reaching this app.
 - Optional `TELEGRAM_BOT_USERNAME`: defaults to `UrlHackerBot`, used to build referral links.
@@ -39,6 +39,10 @@ The provider panel accepts an HTTPS API URL and stores an encrypted API key. The
 
 ## Storage and deployment
 
-The app currently uses atomic JSON-file writes. Render Free instances have ephemeral storage, so users, orders, points, referrals, tasks, and top-ups may be lost after a restart or redeploy unless a durable disk/database is configured. Do not use this storage setup for production balances or payments until durable storage and backup/restore are in place.
+Production requires Firestore. Place the Firebase service-account credential JSON in a hosting secret file and point `GOOGLE_APPLICATION_CREDENTIALS` to its path; set `FIRESTORE_PROJECT_ID` to the project ID. For the existing Render deployment, the two file paths are `/etc/secrets/firebase-service-account.json` and `/etc/secrets/provider-settings-secret`. In Firestore mode the server never reads or creates `DATA_FILE`; it loads existing collections before committing default service changes. Startup fails instead of listening if that initial durable load/commit fails.
 
-This repository update is prepared for review only. It has not been deployed or pushed to the live public app.
+The local JSON file remains available only for development. Render Free instances have ephemeral storage, so do not use local JSON for production balances or payments. Durable writes are queued per process; if a Firestore write is rejected, the process fails closed and API responses return HTTP 503 rather than acknowledging an uncommitted mutation.
+
+Each persistence operation commits a full application-state snapshot, so keep exactly one instance: multiple replicas can overwrite one another's stale state. As data grows, full-state reads and transaction size can reach Firestore quota or transaction limits; replace this model with targeted atomic operations before scaling. Firestore storage is durable, but without separately configured backups it does not protect against accidental deletion.
+
+The migration from the earlier ephemeral store may be partial if the original file cannot be exported.

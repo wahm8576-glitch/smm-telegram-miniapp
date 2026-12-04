@@ -12,7 +12,11 @@ services:
         value: production
       - key: TELEGRAM_BOT_TOKEN
         sync: false
-      - key: PROVIDER_SETTINGS_SECRET
+      - key: PROVIDER_SETTINGS_SECRET_FILE
+        sync: false
+      - key: GOOGLE_APPLICATION_CREDENTIALS
+        sync: false
+      - key: FIRESTORE_PROJECT_ID
         sync: false
       - key: TELEGRAM_WEBHOOK_SECRET
         sync: false

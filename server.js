@@ -4,6 +4,8 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const express = require('express');
+const admin = require('firebase-admin');
+const { emptyState: persistenceEmptyState, firestoreConfigured, productionConfigurationError, createFirestorePersistence } = require('./firestore-store');
 
 const app = express();
 const PORT = Number(process.env.PORT || 3000);
@@ -15,6 +17,17 @@ const FEATURED_SERVICE_ID = 'tiktok_comment_likes';
 const CATEGORIES = [
   { id: 'comments', name: 'إعجابات تعليقات تيك توك', icon: '♡', description: 'إعجابات على تعليق في TikTok' },
 ];
+
+const persistenceConfigurationError = productionConfigurationError(process.env);
+if (persistenceConfigurationError) throw persistenceConfigurationError;
+let firestorePersistence = null;
+let persistenceQueue = Promise.resolve();
+let persistenceReady = Promise.resolve();
+let persistenceFailure = null;
+if (firestoreConfigured(process.env)) {
+  if (!admin.apps.length) admin.initializeApp();
+  firestorePersistence = createFirestorePersistence({ firestore: admin.firestore() });
+}
 
 function emptyState() {
   return { version: 2, users: {}, services: [], orders: [], pointsLedger: [], tasks: [], taskSubmissions: [], topupPackages: [], topups: [], settings: { provider: {} } };
@@ -45,8 +58,22 @@ function ensureStore() {
   }
 }
 
-let store = ensureStore();
+let store = firestorePersistence ? persistenceEmptyState() : ensureStore();
 function persist() {
+  if (firestorePersistence) {
+    if (persistenceFailure) return Promise.reject(persistenceFailure);
+    const snapshot = JSON.parse(JSON.stringify(store));
+    const operation = persistenceQueue.then(() => {
+      if (persistenceFailure) throw persistenceFailure;
+      return firestorePersistence.commit(snapshot);
+    });
+    // Keep the queue usable for bookkeeping, but permanently fail closed after
+    // the first rejected durable write. The returned operation remains rejected
+    // so callers and the response gate can never acknowledge an unsafe write.
+    persistenceQueue = operation.catch((error) => { persistenceFailure = persistenceFailure || error; });
+    operation.catch(() => {});
+    return operation;
+  }
   const dir = path.dirname(DATA_FILE);
   fs.mkdirSync(dir, { recursive: true });
   const tmp = `${DATA_FILE}.${process.pid}.tmp`;
@@ -89,12 +116,48 @@ function ensureFeaturedService() {
     enabled: service.id === FEATURED_SERVICE_ID ? Boolean(service.enabled) : false,
   }));
   if (store.services.some((service) => service.id === FEATURED_SERVICE_ID && !Object.hasOwn(service, 'enabled'))) featured.enabled = true;
-  persist();
+  return persist();
 }
-ensureFeaturedService();
+
+async function initializeStore({ persistence = firestorePersistence } = {}) {
+  if (persistence) {
+    firestorePersistence = persistence;
+    // Never read or create DATA_FILE in Firestore mode. Load the durable
+    // snapshot before adding defaults or scheduling any write.
+    store = await persistence.load();
+    await ensureFeaturedService();
+    return store;
+  }
+  store = ensureStore();
+  await ensureFeaturedService();
+  return store;
+}
 
 app.disable('x-powered-by');
 app.use(express.json({ limit: '32kb' }));
+app.use(async (_req, res, next) => {
+  try {
+    await persistenceReady;
+    if (persistenceFailure) {
+      const error = new Error('Durable storage is unavailable; refusing to acknowledge writes.');
+      error.status = 503;
+      throw error;
+    }
+    if (firestorePersistence) {
+      const sendJson = res.json.bind(res);
+      res.json = (body) => persistenceQueue.then(() => {
+        if (persistenceFailure) {
+          if (!res.headersSent) res.status(503);
+          return sendJson({ error: 'تعذر حفظ البيانات الدائمة؛ لم يتم تأكيد العملية.' });
+        }
+        return sendJson(body);
+      });
+    }
+    next();
+  } catch (error) {
+    next(error);
+  }
+});
 app.use((req, res, next) => {
   if (req.path.startsWith('/api/')) {
     res.set('Cache-Control', 'no-store');
@@ -220,7 +283,11 @@ function userStats(userId) {
   };
 }
 function providerEncryptionKey() {
-  const secret = process.env.PROVIDER_SETTINGS_SECRET;
+  let secret = process.env.PROVIDER_SETTINGS_SECRET;
+  if (!secret && process.env.PROVIDER_SETTINGS_SECRET_FILE) {
+    try { secret = fs.readFileSync(process.env.PROVIDER_SETTINGS_SECRET_FILE, 'utf8').trim(); }
+    catch (_) { return null; }
+  }
   if (!secret || secret.length < 16) return null;
   return crypto.createHash('sha256').update(secret).digest();
 }
@@ -613,4 +680,14 @@ app.use((error, _req, res, _next) => {
   res.status(500).json({ error: 'حدث خطأ داخلي. حاول مرة أخرى.' });
 });
 
-app.listen(PORT, '0.0.0.0', () => console.log(`SMM WAHM Mini App listening on ${PORT}`));
+if (require.main === module) {
+  persistenceReady = firestorePersistence ? initializeStore() : initializeStore({ persistence: null });
+  persistenceReady.then(() => {
+    app.listen(PORT, '0.0.0.0', () => console.log(`SMM WAHM Mini App listening on ${PORT}`));
+  }).catch((error) => {
+    console.error('Persistence initialization failed:', error);
+    process.exitCode = 1;
+  });
+}
+
+module.exports = { app, initializeStore, persist, getStore: () => store, getPersistenceFailure: () => persistenceFailure };

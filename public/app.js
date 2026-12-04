@@ -27,7 +27,7 @@
     },
   };
 
-  const state = { initData: '', data: null, page: 'home', category: 'all', orderService: null, admin: null, adminTab: 'orders', language: 'ar', theme: 'dark' };
+  const state = { initData: '', data: null, page: 'home', category: 'all', orderService: null, admin: null, adminTab: 'orders', language: 'ar', theme: 'light' };
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
   const pageContent = $('#pageContent');
@@ -37,7 +37,7 @@
   const toastBox = $('#toast');
 
   if (tg) { tg.ready(); tg.expand(); }
-  try { state.language = localStorage.getItem('smmwahm-language') === 'en' ? 'en' : 'ar'; state.theme = localStorage.getItem('smmwahm-theme') === 'light' ? 'light' : 'dark'; } catch (_) { /* local storage may be unavailable */ }
+  try { state.language = localStorage.getItem('smmwahm-language') === 'en' ? 'en' : 'ar'; state.theme = localStorage.getItem('smmwahm-theme') === 'dark' ? 'dark' : 'light'; } catch (_) { /* local storage may be unavailable */ }
 
   function t(key, vars = {}) {
     let value = i18n[state.language][key] || i18n.ar[key] || key;
@@ -100,6 +100,7 @@
     root.dir = state.language === 'ar' ? 'rtl' : 'ltr';
     root.dataset.theme = state.theme;
     document.body.classList.toggle('english', state.language === 'en');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', state.theme === 'dark' ? '#060914' : '#edf2fa');
     $('#langToggle').textContent = state.language === 'ar' ? 'EN' : 'عربي';
     $('#themeIcon').textContent = state.theme === 'dark' ? '☼' : '☾';
     try { localStorage.setItem('smmwahm-language', state.language); localStorage.setItem('smmwahm-theme', state.theme); } catch (_) { /* ignore */ }
