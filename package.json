@@ -7,7 +7,7 @@
   "scripts": {
     "start": "node server.js",
     "test": "node --test",
-    "check": "node --check server.js && node --check public/app.js && node --check firestore-store.js",
+    "check": "node --check server.js && node --check tiktok-unofficial.js && node --check public/app.js && node --check firestore-store.js",
     "import:json": "node firestore-store.js"
   },
   "engines": {

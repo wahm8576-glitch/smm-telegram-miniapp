@@ -7,6 +7,7 @@ const express = require('express');
 const admin = require('firebase-admin');
 const { emptyState: persistenceEmptyState, firestoreConfigured, productionConfigurationError, createFirestorePersistence } = require('./firestore-store');
 const { DEFAULT_TOPUP_PACKAGES, normalizeTopupConfig, calculateCustomTopup, MAX_STARS } = require('./topup-rules');
+const { probeTikTokCapabilities } = require('./tiktok-unofficial');
 
 const app = express();
 const PORT = Number(process.env.PORT || 3000);
@@ -824,6 +825,18 @@ app.post('/api/admin/tiktok-session/test', requireTelegram, requireAdmin, async 
     store.settings.tiktok = settings;
     persist();
     res.status(502).json({ error: 'فشل اختبار جلسة TikTok. تأكد أن Cookies كاملة وما زالت صالحة، ثم أعد المحاولة.' });
+  }
+});
+
+app.post('/api/admin/tiktok-session/diagnose', requireTelegram, requireAdmin, async (_req, res) => {
+  const settings = store.settings.tiktok || {};
+  if (!settings.cookieCiphertext || !settings.username) return res.status(409).json({ error: 'اختبر جلسة TikTok أولًا.' });
+  try {
+    const cookieHeader = decryptSecret(settings.cookieCiphertext);
+    const capabilities = await probeTikTokCapabilities(cookieHeader, settings.username);
+    res.json({ ok: true, capabilities });
+  } catch (error) {
+    res.status(502).json({ error: error.name === 'AbortError' || error.name === 'TimeoutError' ? 'انتهت مهلة اختبار TikTok.' : 'تعذر اختبار قدرات جلسة TikTok.' });
   }
 });
 
