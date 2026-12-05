@@ -36,6 +36,7 @@
     admin_points_per_star: 'نقاط الشحن المخصص لكل نجمة', save_topup_settings: 'حفظ معدل التحويل', topup_settings_saved: 'تم حفظ معدل التحويل.',
     storage_warning: 'حفظ الرصيد والطلبات يتم في Firestore. لم تُفعّل نسخ احتياطية مجدولة؛ تجنب حذف البيانات يدويًا.',
     stars_webhook_warning: 'لا تُفعّل الشحن قبل ضبط Webhook البوت والتحقق من pre_checkout_query وsuccessful_payment ومفتاح TELEGRAM_WEBHOOK_SECRET.',
+    tiktok_session_title: 'جلسة حساب TikTok', tiktok_session_desc: 'ألصق Cookies كاملة بصيغة Cookie header أو JSON export؛ تُشفّر على الخادم ولا تُعرض مرة أخرى. يلزم وجود sessionid ضمنها.', tiktok_cookies: 'Cookies كاملة لحساب TikTok', tiktok_cookie_placeholder: 'sessionid=…; sessionid_ss=…; msToken=…', tiktok_save_session: 'حفظ Cookies مشفّرة', tiktok_test_session: 'اختبار الجلسة', tiktok_clear_session: 'حذف الجلسة', tiktok_not_configured: 'لم تُضف جلسة بعد.', tiktok_not_connected: 'الجلسة محفوظة لكن لم ينجح اختبار الاتصال بعد.', tiktok_connected: 'تم الاتصال بحساب TikTok @{username}.', tiktok_session_saved: 'حُفظت Cookies مشفّرة على الخادم.', tiktok_session_cleared: 'تم حذف Cookies من الإعدادات.', tiktok_test_ok: 'نجح اختبار جلسة TikTok.', tiktok_test_hint: 'هذا الاختبار يتأكد من أن الجلسة تصل إلى حساب TikTok؛ لا يفعّل وحده قراءة الرسائل أو فحص المتابعة.',
   });
   Object.assign(i18n.en, {
     topup_desc: 'Choose a ready-made package or enter your points amount. The Stars price is shown before Telegram purchase confirmation.',
@@ -46,6 +47,7 @@
     admin_points_per_star: 'Custom points per Star', save_topup_settings: 'Save conversion rate', topup_settings_saved: 'Conversion rate saved.',
     storage_warning: 'Balances and orders are stored in Firestore. Scheduled backups are not enabled; avoid deleting data manually.',
     stars_webhook_warning: 'Do not enable top-ups until the bot webhook and pre_checkout_query, successful_payment, and TELEGRAM_WEBHOOK_SECRET have been verified.',
+    tiktok_session_title: 'TikTok account session', tiktok_session_desc: 'Paste the full cookies as a Cookie header or JSON export. The server encrypts them and never returns them. The data must include sessionid.', tiktok_cookies: 'Full TikTok account cookies', tiktok_cookie_placeholder: 'sessionid=…; sessionid_ss=…; msToken=…', tiktok_save_session: 'Save encrypted cookies', tiktok_test_session: 'Test session', tiktok_clear_session: 'Remove session', tiktok_not_configured: 'No session has been added.', tiktok_not_connected: 'Session is saved, but the connection test has not succeeded.', tiktok_connected: 'Connected to TikTok account @{username}.', tiktok_session_saved: 'Cookies were encrypted and saved on the server.', tiktok_session_cleared: 'Cookies were removed from settings.', tiktok_test_ok: 'TikTok session test succeeded.', tiktok_test_hint: 'This test confirms that the session reaches a TikTok account; it does not itself enable message reading or follow checks.',
   });
   const state = { initData: '', data: null, page: 'home', category: 'all', orderService: null, admin: null, adminTab: 'orders', language: 'ar', theme: 'light' };
   Object.assign(i18n.ar, {
@@ -454,10 +456,12 @@
   }
   function adminSettingsPanel() {
     const provider = state.admin.providerSettings || {};
+    const tiktok = state.admin.tiktokSettings || {};
     const packages = state.admin.topupPackages || [];
     const topupConfig = state.admin.topupConfig || { customPointsPerStar: 10 };
     return `<section class="form-card"><div class="form-title"><div><span class="eyebrow">${escapeHTML(t('provider_section'))}</span><h2>${escapeHTML(t('provider_setup'))}</h2></div><span class="status-dot ${provider.keyConfigured ? 'ready' : ''}"></span></div>
       <p class="form-help">${escapeHTML(t('provider_not_live'))}</p><form id="providerForm"><label>${escapeHTML(t('provider_url'))}<input name="baseUrl" type="url" dir="ltr" placeholder="https://" value="${escapeHTML(provider.baseUrl || '')}"></label><label>${escapeHTML(t('provider_key'))}<input name="apiKey" type="password" autocomplete="new-password" placeholder="${escapeHTML(provider.keyConfigured ? t('keep_key') : '')}" ${provider.encryptionReady ? '' : 'disabled'}></label><div class="hint-box ${provider.encryptionReady ? '' : 'warning-box'}">${escapeHTML(provider.encryptionReady ? (provider.keyConfigured ? t('key_configured') : t('encryption_ready')) : t('encryption_missing'))}</div><button class="primary-button" type="submit">${escapeHTML(t('save_provider'))}</button></form></section>
+      <section class="form-card"><div class="form-title"><div><span class="eyebrow">TikTok</span><h2>${escapeHTML(t('tiktok_session_title'))}</h2></div><span class="status-dot ${tiktok.connected ? 'ready' : ''}"></span></div><p class="form-help">${escapeHTML(t('tiktok_session_desc'))}</p><form id="tiktokSessionForm"><label>${escapeHTML(t('tiktok_cookies'))}<textarea name="cookies" required maxlength="24000" rows="6" dir="ltr" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${escapeHTML(t('tiktok_cookie_placeholder'))}"></textarea></label><button class="primary-button" type="submit" ${tiktok.encryptionReady ? '' : 'disabled'}>${escapeHTML(t('tiktok_save_session'))}</button></form><div class="hint-box ${tiktok.connected ? '' : 'warning-box'}">${escapeHTML(tiktok.cookieConfigured ? (tiktok.connected ? t('tiktok_connected', { username: tiktok.username || 'TikTok' }) : t('tiktok_not_connected')) : t('tiktok_not_configured'))}</div><p class="fine-print">${escapeHTML(t('tiktok_test_hint'))}</p><div class="two-field-row"><button class="secondary-button" type="button" data-test-tiktok ${tiktok.cookieConfigured ? '' : 'disabled'}>${escapeHTML(t('tiktok_test_session'))}</button><button class="secondary-button" type="button" data-clear-tiktok ${tiktok.cookieConfigured ? '' : 'disabled'}>${escapeHTML(t('tiktok_clear_session'))}</button></div></section>
       <section class="form-card"><div class="form-title"><div><span class="eyebrow">${escapeHTML(t('topup_title'))}</span><h2>${escapeHTML(t('topup_packages'))}</h2></div></div><form id="adminTopupSettingsForm"><label>${escapeHTML(t('admin_points_per_star'))}<input name="customPointsPerStar" type="number" min="1" max="100000" step="1" value="${Number(topupConfig.customPointsPerStar)}" required></label><p class="form-help">${escapeHTML(t('custom_min', { min: num(10) }))}</p><button class="primary-button" type="submit">${escapeHTML(t('save_topup_settings'))}</button></form><form id="adminPackageForm" class="package-form"><label>${escapeHTML(t('package_name'))}<input name="title" required maxlength="32" placeholder="${escapeHTML(t('package_title'))}"></label><div class="two-field-row"><label>${escapeHTML(t('package_stars'))}<input name="stars" required type="number" min="1" max="100000"></label><label>${escapeHTML(t('package_points_admin'))}<input name="points" required type="number" min="1" max="10000000"></label></div><button class="primary-button" type="submit">${escapeHTML(t('add_package'))}</button></form>
       ${packages.length ? `<div class="admin-package-list">${packages.map((item) => `<form class="admin-package-row" data-edit-package="${escapeHTML(item.id)}"><label><span>${escapeHTML(t('package_name'))}</span><input name="title" value="${escapeHTML(item.title)}" maxlength="32" required></label><label><span>${escapeHTML(t('package_stars'))}</span><input name="stars" type="number" min="1" value="${Number(item.stars)}" required></label><label><span>${escapeHTML(t('package_points_admin'))}</span><input name="points" type="number" min="1" value="${Number(item.points)}" required></label><label class="switch-row"><span>${escapeHTML(t('enabled'))}</span><input type="checkbox" name="enabled" ${item.enabled ? 'checked' : ''}><i></i></label><button class="secondary-button" type="submit">${escapeHTML(t('save_task'))}</button></form>`).join('')}</div>` : ''}</section>
       <div class="hint-box warning-box">${escapeHTML(t('stars_webhook_warning'))}</div><div class="hint-box warning-box">${escapeHTML(t('storage_warning'))}</div>`;
@@ -485,6 +489,22 @@
     if (providerForm) providerForm.addEventListener('submit', async (event) => {
       event.preventDefault(); const button = $('button[type="submit"]', providerForm); button.disabled = true;
       try { await api('/api/admin/provider', { method: 'POST', body: JSON.stringify(Object.fromEntries(new FormData(providerForm).entries())) }); await refreshAdmin(); renderAdmin(); showToast(t('key_saved')); }
+      catch (error) { showToast(error.message, true); button.disabled = false; }
+    });
+    const tiktokSessionForm = $('#tiktokSessionForm');
+    if (tiktokSessionForm) tiktokSessionForm.addEventListener('submit', async (event) => {
+      event.preventDefault(); const button = $('button[type="submit"]', tiktokSessionForm); button.disabled = true;
+      try { await api('/api/admin/tiktok-session', { method: 'POST', body: JSON.stringify(Object.fromEntries(new FormData(tiktokSessionForm).entries())) }); await refreshAdmin(); renderAdmin(); showToast(t('tiktok_session_saved')); }
+      catch (error) { showToast(error.message, true); button.disabled = false; }
+    });
+    $('[data-test-tiktok]')?.addEventListener('click', async (event) => {
+      const button = event.currentTarget; button.disabled = true;
+      try { await api('/api/admin/tiktok-session/test', { method: 'POST', body: '{}' }); await refreshAdmin(); renderAdmin(); showToast(t('tiktok_test_ok')); }
+      catch (error) { showToast(error.message, true); button.disabled = false; }
+    });
+    $('[data-clear-tiktok]')?.addEventListener('click', async (event) => {
+      const button = event.currentTarget; button.disabled = true;
+      try { await api('/api/admin/tiktok-session', { method: 'DELETE', body: '{}' }); await refreshAdmin(); renderAdmin(); showToast(t('tiktok_session_cleared')); }
       catch (error) { showToast(error.message, true); button.disabled = false; }
     });
     const topupSettingsForm = $('#adminTopupSettingsForm');

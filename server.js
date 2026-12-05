@@ -32,7 +32,7 @@ if (firestoreConfigured(process.env)) {
 }
 
 function emptyState() {
-  return { version: 2, users: {}, services: [], orders: [], pointsLedger: [], tasks: [], taskSubmissions: [], homeScreenCompletions: [], taskCompletions: [], topupPackages: [], topups: [], settings: { provider: {}, topupConfig: normalizeTopupConfig() } };
+  return { version: 2, users: {}, services: [], orders: [], pointsLedger: [], tasks: [], taskSubmissions: [], homeScreenCompletions: [], taskCompletions: [], topupPackages: [], topups: [], settings: { provider: {}, tiktok: {}, topupConfig: normalizeTopupConfig() } };
 }
 
 function ensureStore() {
@@ -54,7 +54,7 @@ function ensureStore() {
       taskCompletions: Array.isArray(loaded.taskCompletions) ? loaded.taskCompletions : [],
       topupPackages: Array.isArray(loaded.topupPackages) ? loaded.topupPackages : [],
       topups: Array.isArray(loaded.topups) ? loaded.topups : [],
-      settings: { ...(loaded.settings && typeof loaded.settings === 'object' ? loaded.settings : {}), provider: loaded.settings?.provider && typeof loaded.settings.provider === 'object' ? loaded.settings.provider : {}, topupConfig: normalizeTopupConfig(loaded.settings?.topupConfig) },
+      settings: { ...(loaded.settings && typeof loaded.settings === 'object' ? loaded.settings : {}), provider: loaded.settings?.provider && typeof loaded.settings.provider === 'object' ? loaded.settings.provider : {}, tiktok: loaded.settings?.tiktok && typeof loaded.settings.tiktok === 'object' ? loaded.settings.tiktok : {}, topupConfig: normalizeTopupConfig(loaded.settings?.topupConfig) },
     };
   } catch (error) {
     console.error('Could not read app data:', error.message);
@@ -136,6 +136,7 @@ function ensureFeaturedService() {
   }));
   if (store.services.some((service) => service.id === FEATURED_SERVICE_ID && !Object.hasOwn(service, 'enabled'))) featured.enabled = true;
   store.settings.topupConfig = normalizeTopupConfig(store.settings.topupConfig);
+  if (!store.settings.tiktok || typeof store.settings.tiktok !== 'object') store.settings.tiktok = {};
   if (store.topupPackages.length === 0) {
     store.topupPackages = DEFAULT_TOPUP_PACKAGES.map((item) => ({ ...item, createdAt: nowIso(), updatedAt: nowIso() }));
   }
@@ -327,6 +328,81 @@ function encryptSecret(value) {
   const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
   const ciphertext = Buffer.concat([cipher.update(value, 'utf8'), cipher.final()]);
   return `v1.${iv.toString('base64url')}.${cipher.getAuthTag().toString('base64url')}.${ciphertext.toString('base64url')}`;
+}
+function decryptSecret(value) {
+  const key = providerEncryptionKey();
+  if (!key) throw new Error('إعداد التشفير غير متاح على الخادم.');
+  const [version, iv, tag, ciphertext] = String(value || '').split('.');
+  if (version !== 'v1' || !iv || !tag || !ciphertext) throw new Error('تعذر قراءة بيانات الاتصال المحفوظة.');
+  const decipher = crypto.createDecipheriv('aes-256-gcm', key, Buffer.from(iv, 'base64url'));
+  decipher.setAuthTag(Buffer.from(tag, 'base64url'));
+  return Buffer.concat([decipher.update(Buffer.from(ciphertext, 'base64url')), decipher.final()]).toString('utf8');
+}
+function normalizeTikTokCookies(value) {
+  const raw = String(value || '').trim();
+  if (!raw || raw.length > 24000) throw new Error('ألصق ملف Cookies كاملًا بحجم لا يتجاوز 24 كيلوبايت.');
+  let entries;
+  try {
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) entries = parsed;
+    else if (parsed && typeof parsed === 'object') entries = Array.isArray(parsed.cookies) ? parsed.cookies : Object.entries(parsed).map(([name, cookieValue]) => ({ name, value: cookieValue }));
+    else entries = null;
+  } catch (_) { entries = null; }
+  const cookies = [];
+  if (entries) {
+    for (const item of entries) {
+      if (!item || typeof item !== 'object') continue;
+      const domain = String(item.domain || '').toLowerCase();
+      if (domain && !domain.includes('tiktok.com')) continue;
+      const name = String(item.name || '').trim();
+      const cookieValue = String(item.value ?? '').trim();
+      if (/^[A-Za-z0-9_!#$%&'*+.^`|~-]{1,128}$/.test(name) && cookieValue && !/[\r\n;]/.test(cookieValue)) cookies.push([name, cookieValue]);
+    }
+  } else {
+    const header = raw.replace(/^cookie\s*:\s*/i, '');
+    for (const part of header.split(';')) {
+      const splitAt = part.indexOf('=');
+      if (splitAt < 1) continue;
+      const name = part.slice(0, splitAt).trim();
+      const cookieValue = part.slice(splitAt + 1).trim();
+      if (/^[A-Za-z0-9_!#$%&'*+.^`|~-]{1,128}$/.test(name) && cookieValue && !/[\r\n;]/.test(cookieValue)) cookies.push([name, cookieValue]);
+    }
+  }
+  const unique = new Map(cookies);
+  const hasSession = unique.has('sessionid') || unique.has('sessionid_ss') || unique.has('sessionid_v2');
+  if (!hasSession) throw new Error('لم أجد Cookie جلسة TikTok مثل sessionid أو sessionid_ss ضمن البيانات.');
+  if (unique.size > 100) throw new Error('ملف Cookies يحتوي على عدد أكبر من المتغيرات المسموح.');
+  return [...unique].map(([name, cookieValue]) => `${name}=${cookieValue}`).join('; ');
+}
+function tiktokSettingsForAdmin() {
+  const settings = store.settings.tiktok || {};
+  return {
+    cookieConfigured: Boolean(settings.cookieCiphertext),
+    connected: Boolean(settings.connected),
+    username: settings.username || '',
+    updatedAt: settings.updatedAt || '',
+    lastTestAt: settings.lastTestAt || '',
+    encryptionReady: Boolean(providerEncryptionKey()),
+  };
+}
+async function testTikTokSession(cookieHeader) {
+  const response = await fetch('https://www.tiktok.com/passport/web/account/info/?aid=1988&app_name=tiktok_web', {
+    headers: {
+      Accept: 'application/json, text/plain, */*',
+      Cookie: cookieHeader,
+      Referer: 'https://www.tiktok.com/',
+      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+    },
+    signal: AbortSignal.timeout(12000),
+  });
+  const payload = await response.json().catch(() => null);
+  if (!response.ok || !payload || (payload.status_code !== undefined && Number(payload.status_code) !== 0)) throw new Error('تعذر تأكيد جلسة TikTok من الخدمة.');
+  const data = payload.data || payload;
+  const account = data.user || data.user_info || data.account || data;
+  const username = cleanText(account.unique_id || account.uniqueId || account.username || account.screen_name || '', 64).replace(/^@/, '');
+  const userId = cleanText(account.user_id || account.userId || account.uid || '', 64);
+  if (!username && !userId) throw new Error('وصل رد TikTok لكن لم أستطع تأكيد هوية الحساب.');
+  return { username };
 }
 function providerSettingsForAdmin() {
   const provider = store.settings.provider || {};
@@ -655,6 +731,7 @@ app.get('/api/admin/dashboard', requireTelegram, requireAdmin, (_req, res) => {
     pendingTaskCount: store.taskSubmissions.filter((item) => item.status === 'pending').length,
     pendingTopupCount: store.topups.filter((item) => item.status === 'pending').length,
     totalUsers: Object.keys(store.users).length,
+    tiktokSettings: tiktokSettingsForAdmin(),
   });
 });
 
@@ -709,6 +786,51 @@ app.post('/api/admin/provider', requireTelegram, requireAdmin, (req, res) => {
   store.settings.provider.updatedAt = nowIso();
   persist();
   res.json({ ok: true, providerSettings: providerSettingsForAdmin() });
+});
+
+app.post('/api/admin/tiktok-session', requireTelegram, requireAdmin, (req, res) => {
+  let cookieHeader;
+  try { cookieHeader = normalizeTikTokCookies(req.body && req.body.cookies); }
+  catch (error) { return res.status(400).json({ error: error.message }); }
+  try {
+    store.settings.tiktok = {
+      cookieCiphertext: encryptSecret(cookieHeader),
+      connected: false,
+      username: '',
+      updatedAt: nowIso(),
+      lastTestAt: '',
+    };
+  } catch (error) { return res.status(503).json({ error: error.message }); }
+  persist();
+  res.json({ ok: true, tiktokSettings: tiktokSettingsForAdmin() });
+});
+
+app.post('/api/admin/tiktok-session/test', requireTelegram, requireAdmin, async (_req, res) => {
+  const settings = store.settings.tiktok || {};
+  if (!settings.cookieCiphertext) return res.status(409).json({ error: 'أضف Cookies حساب TikTok أولًا.' });
+  try {
+    const cookieHeader = decryptSecret(settings.cookieCiphertext);
+    const result = await testTikTokSession(cookieHeader);
+    settings.connected = true;
+    settings.username = result.username;
+    settings.lastTestAt = nowIso();
+    store.settings.tiktok = settings;
+    persist();
+    res.json({ ok: true, tiktokSettings: tiktokSettingsForAdmin() });
+  } catch (_) {
+    settings.connected = false;
+    settings.username = '';
+    settings.lastTestAt = nowIso();
+    store.settings.tiktok = settings;
+    persist();
+    res.status(502).json({ error: 'فشل اختبار جلسة TikTok. تأكد أن Cookies كاملة وما زالت صالحة، ثم أعد المحاولة.' });
+  }
+});
+
+app.delete('/api/admin/tiktok-session', requireTelegram, requireAdmin, (_req, res) => {
+  store.settings.tiktok = {};
+  persist();
+  res.json({ ok: true, tiktokSettings: tiktokSettingsForAdmin() });
 });
 
 app.post('/api/admin/orders/:id/status', requireTelegram, requireAdmin, (req, res) => {
@@ -861,4 +983,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { app, initializeStore, persist, getStore: () => store, getPersistenceFailure: () => persistenceFailure, HOME_SCREEN_TASK_ID, applyTelegramMembershipCompletion, normalizeTelegramChatId, hasCompletedTask };
+module.exports = { app, initializeStore, persist, getStore: () => store, getPersistenceFailure: () => persistenceFailure, HOME_SCREEN_TASK_ID, applyTelegramMembershipCompletion, normalizeTelegramChatId, normalizeTikTokCookies, hasCompletedTask };

@@ -16,7 +16,7 @@ function emptyState() {
   return {
     version: 2, users: {}, orders: [], pointsLedger: [], tasks: [],
     taskSubmissions: [], homeScreenCompletions: [], taskCompletions: [], topupPackages: [], topups: [], services: [],
-    settings: { provider: {}, topupConfig: { customPointsPerStar: 10 } },
+    settings: { provider: {}, tiktok: {}, topupConfig: { customPointsPerStar: 10 } },
   };
 }
 
@@ -41,7 +41,7 @@ function idOf(collection, record) {
 
 function recordsFor(collection, state) {
   if (collection === 'users') return Object.values(state.users || {});
-  if (collection === 'settings') return [{ id: 'provider', ...(state.settings && state.settings.provider ? { provider: state.settings.provider } : {}), ...(state.settings && state.settings.topupConfig ? { topupConfig: state.settings.topupConfig } : {}) }];
+  if (collection === 'settings') return [{ id: 'provider', ...(state.settings && state.settings.provider ? { provider: state.settings.provider } : {}), ...(state.settings && state.settings.tiktok ? { tiktok: state.settings.tiktok } : {}), ...(state.settings && state.settings.topupConfig ? { topupConfig: state.settings.topupConfig } : {}) }];
   return Array.isArray(state[collection]) ? state[collection] : [];
 }
 
@@ -51,7 +51,7 @@ function normalizeState(raw) {
   for (const collection of COLLECTIONS.filter((name) => name !== 'users' && name !== 'settings')) {
     state[collection] = Array.isArray(state[collection]) ? state[collection] : [];
   }
-  state.settings = { ...(state.settings && typeof state.settings === 'object' ? state.settings : {}), provider: { ...(state.settings && state.settings.provider ? state.settings.provider : {}) }, topupConfig: { customPointsPerStar: 10, ...(state.settings && state.settings.topupConfig ? state.settings.topupConfig : {}) } };
+  state.settings = { ...(state.settings && typeof state.settings === 'object' ? state.settings : {}), provider: { ...(state.settings && state.settings.provider ? state.settings.provider : {}) }, tiktok: { ...(state.settings && state.settings.tiktok ? state.settings.tiktok : {}) }, topupConfig: { customPointsPerStar: 10, ...(state.settings && state.settings.topupConfig ? state.settings.topupConfig : {}) } };
   return state;
 }
 
@@ -88,6 +88,7 @@ function createFirestorePersistence({ firestore, env = process.env } = {}) {
     const provider = (snapshots.settings || []).find((item) => item.id === 'provider');
     state.settings = {
       provider: provider && provider.provider && typeof provider.provider === 'object' ? provider.provider : {},
+      tiktok: provider && provider.tiktok && typeof provider.tiktok === 'object' ? provider.tiktok : {},
       topupConfig: { customPointsPerStar: 10, ...(provider && provider.topupConfig && typeof provider.topupConfig === 'object' ? provider.topupConfig : {}) },
     };
     return state;
