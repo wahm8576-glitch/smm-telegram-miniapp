@@ -40,13 +40,18 @@ test('Telegram membership tasks are admin-only and reward once, only after confi
   await server.initializeStore({ persistence });
 
   let membershipStatus = 'left';
+  let botMembershipStatus = 'administrator';
   let telegramFailure = false;
   let telegramChecks = 0;
   global.fetch = async (url, options) => {
     if (String(url).startsWith('https://api.telegram.org/')) {
+      const method = String(url).split('/').pop();
+      if (method === 'getMe') return telegramResponse({ ok: true, result: { id: 999, is_bot: true, username: 'UrlHackerBot' } });
+      assert.equal(method, 'getChatMember');
       telegramChecks += 1;
       const body = JSON.parse(options.body);
       assert.equal(body.chat_id, '@samplechannel');
+      if (body.user_id === 999) return telegramResponse({ ok: true, result: { status: botMembershipStatus } });
       assert.equal(body.user_id, 42);
       await new Promise((resolve) => setTimeout(resolve, 5));
       if (telegramFailure) return telegramResponse({ ok: false, error_code: 400, description: 'Bad Request: not enough rights' }, 400);
@@ -78,6 +83,16 @@ test('Telegram membership tasks are admin-only and reward once, only after confi
     const task = (await response.json()).task;
     assert.equal(task.chatId, '@samplechannel');
 
+    botMembershipStatus = 'member';
+    membershipStatus = 'member';
+    response = await request(`/api/tasks/${task.id}/check-membership`, { method: 'POST', body: {} });
+    assert.equal(response.status, 409, 'a non-admin bot must not award points');
+    assert.match((await response.json()).error, /صلاحية مشرف/);
+    assert.equal(server.getStore().users['42'].points, 0);
+    assert.equal(server.getStore().taskCompletions.length, 0);
+
+    botMembershipStatus = 'administrator';
+    membershipStatus = 'left';
     response = await request(`/api/tasks/${task.id}/check-membership`, { method: 'POST', body: {} });
     assert.equal(response.status, 200);
     assert.equal((await response.json()).member, false);

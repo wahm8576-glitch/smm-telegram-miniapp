@@ -344,7 +344,11 @@ async function telegramApi(method, payload) {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload), signal: AbortSignal.timeout(10000),
   });
   const result = await response.json().catch(() => ({}));
-  if (!response.ok || !result.ok) throw new Error(result.description || `فشل اتصال Telegram (${response.status}).`);
+  if (!response.ok || !result.ok) {
+    const error = new Error(result.description || `فشل اتصال Telegram (${response.status}).`);
+    error.telegramCode = Number(result.error_code || response.status);
+    throw error;
+  }
   return result.result;
 }
 function addPoints(userId, amount, note, adminId = 'system') {
@@ -522,9 +526,15 @@ app.post('/api/tasks/:id/check-membership', requireTelegram, async (req, res) =>
 
   let member;
   try {
+    const bot = await telegramApi('getMe', {});
+    if (!bot || !Number.isSafeInteger(Number(bot.id))) throw new Error('تعذر تحديد حساب البوت.');
+    const botMembership = await telegramApi('getChatMember', { chat_id: task.chatId, user_id: Number(bot.id) });
+    if (!['creator', 'administrator'].includes(botMembership.status)) {
+      return res.status(409).json({ error: 'يلزم منح البوت صلاحية مشرف في القناة أو المجموعة قبل التحقق؛ لم تُمنح نقاط.' });
+    }
     member = await telegramApi('getChatMember', { chat_id: task.chatId, user_id: Number(req.telegramUser.id) });
   } catch (error) {
-    console.error('Telegram membership check failed:', error.telegramDescription || error.message);
+    console.error('Telegram membership check failed:', Number.isInteger(error.telegramCode) ? `Telegram API ${error.telegramCode}` : (error.name || 'connection error'));
     return res.status(502).json({ error: 'تعذر التحقق من العضوية عبر Telegram؛ لم تُمنح نقاط. تأكد من صحة معرّف الوجهة وأن @UrlHackerBot مشرف في القناة أو المجموعة، ثم أعد المحاولة.' });
   }
   const isMember = ['creator', 'administrator', 'member'].includes(member.status) || (member.status === 'restricted' && member.is_member === true);
