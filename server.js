@@ -404,71 +404,6 @@ async function testTikTokSession(cookieHeader) {
   if (!username && !userId) throw new Error('وصل رد TikTok لكن لم أستطع تأكيد هوية الحساب.');
   return { username };
 }
-
-const TIKTOK_INBOX_TEST_CODE = 'WAHM-TEST-7342';
-function encodeTikTokVarint(value) {
-  let n = BigInt(value);
-  const bytes = [];
-  while (n > 127n) { bytes.push(Number((n & 127n) | 128n)); n >>= 7n; }
-  bytes.push(Number(n));
-  return Buffer.from(bytes);
-}
-function tikTokFieldVarint(field, value) { return Buffer.concat([encodeTikTokVarint((field << 3) | 0), encodeTikTokVarint(value)]); }
-function tikTokFieldBytes(field, value) {
-  const data = Buffer.isBuffer(value) ? value : Buffer.from(value);
-  return Buffer.concat([encodeTikTokVarint((field << 3) | 2), encodeTikTokVarint(data.length), data]);
-}
-function tikTokFieldString(field, value) { return tikTokFieldBytes(field, Buffer.from(String(value), 'utf8')); }
-function tikTokInboxContext(key, value) { return tikTokFieldBytes(15, Buffer.concat([tikTokFieldString(1, key), tikTokFieldString(2, value)])); }
-function buildTikTokInboxInitRequest(cookieHeader) {
-  const cookies = new Map(String(cookieHeader || '').split(';').map((part) => {
-    const at = part.indexOf('=');
-    return at < 1 ? ['', ''] : [part.slice(0, at).trim(), part.slice(at + 1).trim()];
-  }).filter(([key]) => key));
-  const userAgent = 'Mozilla/5.0 5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36';
-  const pairs = [
-    ['aid', '1988'], ['app_name', 'tiktok_web'], ['channel', 'web'], ['device_platform', 'web_pc'],
-    ['device_id', '0'], ['region', 'SA'], ['priority_region', 'SA'], ['os', 'windows'],
-    ['referer', 'https://www.tiktok.com/messages'], ['root_referer', ''], ['cookie_enabled', 'true'],
-    ['screen_width', '1920'], ['screen_height', '1080'], ['browser_language', 'ar-SA'],
-    ['browser_platform', 'Win32'], ['browser_name', 'Mozilla'], ['browser_version', userAgent.slice('Mozilla/5.0 '.length)],
-    ['browser_online', 'true'], ['verifyFp', cookies.get('s_v_web_id') || ''], ['app_language', 'ar'],
-    ['webcast_language', 'ar'], ['tz_name', 'Asia/Riyadh'], ['is_page_visible', 'true'],
-    ['focus_state', 'true'], ['is_fullscreen', 'false'], ['history_len', '2'], ['user_is_login', 'true'],
-    ['data_collection_enabled', 'true'], ['from_appID', '1988'], ['locale', 'ar'], ['user_agent', userAgent],
-    ['Web-Sdk-Ms-Token', cookies.get('msToken') || ''],
-  ];
-  const inner = tikTokFieldVarint(1, 0);
-  return Buffer.concat([
-    tikTokFieldVarint(1, 203), tikTokFieldVarint(2, 10002), tikTokFieldString(3, '1.7.0'), tikTokFieldString(4, ''),
-    tikTokFieldVarint(5, 3), tikTokFieldVarint(6, 1), tikTokFieldString(7, '3035f17:feat/call-trace-plugin'),
-    tikTokFieldBytes(8, tikTokFieldBytes(203, inner)), tikTokFieldString(9, '0'), tikTokFieldString(11, 'web'),
-    ...pairs.map(([key, value]) => tikTokInboxContext(key, value)), tikTokFieldVarint(18, 1),
-  ]);
-}
-async function probeTikTokInboxTestCode(cookieHeader) {
-  const response = await fetch('https://im-api-sg.tiktok.com/v2/message/get_by_user_init', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/x-protobuf', Accept: 'application/x-protobuf',
-      Origin: 'https://www.tiktok.com', Referer: 'https://www.tiktok.com/messages',
-      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36',
-      Cookie: cookieHeader,
-    },
-    body: buildTikTokInboxInitRequest(cookieHeader),
-    signal: AbortSignal.timeout(15000),
-  });
-  const body = Buffer.from(await response.arrayBuffer());
-  const code = Buffer.from(TIKTOK_INBOX_TEST_CODE, 'utf8');
-  const base64Code = Buffer.from(code.toString('base64'), 'ascii');
-  return {
-    httpOk: response.ok,
-    httpStatus: response.status,
-    codeVisibleAsText: body.includes(code),
-    codeVisibleAsBase64: body.includes(base64Code),
-  };
-}
-
 function providerSettingsForAdmin() {
   const provider = store.settings.provider || {};
   return {
@@ -892,22 +827,6 @@ app.post('/api/admin/tiktok-session/test', requireTelegram, requireAdmin, async 
   }
 });
 
-app.post('/api/admin/tiktok-session/inbox-test', requireTelegram, requireAdmin, async (_req, res) => {
-  const settings = store.settings.tiktok || {};
-  if (!settings.cookieCiphertext) return res.status(409).json({ error: 'لا توجد جلسة TikTok محفوظة للاختبار.' });
-  try {
-    const result = await probeTikTokInboxTestCode(decryptSecret(settings.cookieCiphertext));
-    res.status(result.httpOk ? 200 : 502).json({
-      ok: result.httpOk,
-      httpStatus: result.httpStatus,
-      testCodeVisibleAsText: result.codeVisibleAsText,
-      testCodeVisibleAsBase64: result.codeVisibleAsBase64,
-    });
-  } catch (error) {
-    res.status(502).json({ error: 'تعذر فحص رسالة الاختبار في صندوق TikTok.', kind: error && error.name === 'TimeoutError' ? 'timeout' : 'request_failed' });
-  }
-});
-
 app.delete('/api/admin/tiktok-session', requireTelegram, requireAdmin, (_req, res) => {
   store.settings.tiktok = {};
   persist();
@@ -1064,4 +983,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { app, initializeStore, persist, getStore: () => store, getPersistenceFailure: () => persistenceFailure, HOME_SCREEN_TASK_ID, applyTelegramMembershipCompletion, normalizeTelegramChatId, normalizeTikTokCookies, hasCompletedTask, probeTikTokInboxTestCode };
+module.exports = { app, initializeStore, persist, getStore: () => store, getPersistenceFailure: () => persistenceFailure, HOME_SCREEN_TASK_ID, applyTelegramMembershipCompletion, normalizeTelegramChatId, normalizeTikTokCookies, hasCompletedTask };
