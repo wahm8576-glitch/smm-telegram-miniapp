@@ -1,12 +1,36 @@
 'use strict';
 
+/**
+ * SMM WAHM Server - Full Integration with Telegram Account Selling & Session Control
+ * * المتطلبات الإضافية في package.json لتشغيل جلسات تيليجرام الحقيقية:
+ * npm install telegram input
+ * * المتغيرات البيئية المطلوبة لتشغيل ميزة حسابات تيليجرام:
+ * TELEGRAM_API_ID=1234567
+ * TELEGRAM_API_HASH=your_api_hash_here
+ * PROVIDER_SETTINGS_SECRET=your_strong_secret_key_at_least_16_chars
+ */
+
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const express = require('express');
 const admin = require('firebase-admin');
-const { emptyState: persistenceEmptyState, firestoreConfigured, productionConfigurationError, createFirestorePersistence } = require('./firestore-store');
-const { DEFAULT_TOPUP_PACKAGES, normalizeTopupConfig, calculateCustomTopup, MAX_STARS } = require('./topup-rules');
+const { TelegramClient, Api } = require('telegram');
+const { StringSession } = require('telegram/sessions');
+const { computeCheck } = require('telegram/Password');
+
+const {
+  emptyState: persistenceEmptyState,
+  firestoreConfigured,
+  productionConfigurationError,
+  createFirestorePersistence,
+} = require('./firestore-store');
+const {
+  DEFAULT_TOPUP_PACKAGES,
+  normalizeTopupConfig,
+  calculateCustomTopup,
+  MAX_STARS,
+} = require('./topup-rules');
 
 const app = express();
 const PORT = Number(process.env.PORT || 3000);
@@ -16,9 +40,58 @@ const DATA_FILE = process.env.DATA_FILE || path.join(__dirname, 'data', 'store.j
 const MAX_AUTH_AGE_SECONDS = 24 * 60 * 60;
 const FEATURED_SERVICE_ID = 'tiktok_comment_likes';
 const HOME_SCREEN_TASK_ID = 'home-screen-shortcut';
+
+// إعدادات Telegram Client API (MTProto)
+const TG_API_ID = Number(process.env.TELEGRAM_API_ID || 0);
+const TG_API_HASH = String(process.env.TELEGRAM_API_HASH || '');
+
 const CATEGORIES = [
   { id: 'comments', name: 'إعجابات تعليقات تيك توك', icon: '♡', description: 'إعجابات على تعليق في TikTok' },
 ];
+
+// قائمة شاملة لدول العالم لدعم تسليم الأرقام من أي دولة
+const SUPPORTED_COUNTRIES = [
+  { code: 'SA', name: 'السعودية', dial: '+966', flag: '🇸🇦' },
+  { code: 'AE', name: 'الإمارات', dial: '+971', flag: '🇦🇪' },
+  { code: 'KW', name: 'الكويت', dial: '+965', flag: '🇰🇼' },
+  { code: 'QA', name: 'قطر', dial: '+974', flag: '🇶🇦' },
+  { code: 'BH', name: 'البحرين', dial: '+973', flag: '🇧🇭' },
+  { code: 'OM', name: 'عمان', dial: '+968', flag: '🇴🇲' },
+  { code: 'EG', name: 'مصر', dial: '+20', flag: '🇪🇬' },
+  { code: 'JO', name: 'الأردن', dial: '+962', flag: '🇯🇴' },
+  { code: 'IQ', name: 'العراق', dial: '+964', flag: '🇮🇶' },
+  { code: 'YE', name: 'اليمن', dial: '+967', flag: '🇾🇪' },
+  { code: 'SY', name: 'سوريا', dial: '+963', flag: '🇸🇾' },
+  { code: 'LB', name: 'لبنان', dial: '+961', flag: '🇱🇧' },
+  { code: 'PS', name: 'فلسطين', dial: '+970', flag: '🇵🇸' },
+  { code: 'SD', name: 'السودان', dial: '+249', flag: '🇸🇩' },
+  { code: 'LY', name: 'ليبيا', dial: '+218', flag: '🇱🇾' },
+  { code: 'TN', name: 'تونس', dial: '+216', flag: '🇹🇳' },
+  { code: 'DZ', name: 'الجزائر', dial: '+213', flag: '🇩🇿' },
+  { code: 'MA', name: 'المغرب', dial: '+212', flag: '🇲🇦' },
+  { code: 'MR', name: 'موريتانيا', dial: '+222', flag: '🇲🇷' },
+  { code: 'TR', name: 'تركيا', dial: '+90', flag: '🇹🇷' },
+  { code: 'US', name: 'أمريكا', dial: '+1', flag: '🇺🇸' },
+  { code: 'GB', name: 'بريطانيا', dial: '+44', flag: '🇬🇧' },
+  { code: 'DE', name: 'ألمانيا', dial: '+49', flag: '🇩🇪' },
+  { code: 'FR', name: 'فرنسا', dial: '+33', flag: '🇫🇷' },
+  { code: 'RU', name: 'روسيا', dial: '+7', flag: '🇷🇺' },
+  { code: 'ID', name: 'إندونيسيا', dial: '+62', flag: '🇮🇩' },
+  { code: 'MY', name: 'ماليزيا', dial: '+60', flag: '🇲🇾' },
+  { code: 'IN', name: 'الهند', dial: '+91', flag: '🇮🇳' },
+  { code: 'PK', name: 'باكستان', dial: '+92', flag: '🇵🇰' },
+  { code: 'BD', name: 'بنغلاديش', dial: '+880', flag: '🇧🇩' },
+  { code: 'NG', name: 'نيجيريا', dial: '+234', flag: '🇳🇬' },
+  { code: 'KE', name: 'كينيا', dial: '+254', flag: '🇰🇪' },
+  { code: 'ZA', name: 'جنوب أفريقيا', dial: '+27', flag: '🇿🇦' },
+  { code: 'BR', name: 'البرازيل', dial: '+55', flag: '🇧🇷' },
+  { code: 'AR', name: 'الأرجنتين', dial: '+54', flag: '🇦🇷' },
+  { code: 'MX', name: 'المكسيك', dial: '+52', flag: '🇲🇽' },
+  { code: 'OTHER', name: 'دولة أخرى (أدخل الرمز)', dial: '+', flag: '🌍' },
+];
+
+// تخزين مؤقت في الذاكرة لعمليات تسجيل الدخول الجارية قبل اكتمالها
+const pendingTgLogins = new Map();
 
 const persistenceConfigurationError = productionConfigurationError(process.env);
 if (persistenceConfigurationError) throw persistenceConfigurationError;
@@ -32,7 +105,30 @@ if (firestoreConfigured(process.env)) {
 }
 
 function emptyState() {
-  return { version: 2, users: {}, services: [], orders: [], pointsLedger: [], tasks: [], taskSubmissions: [], homeScreenCompletions: [], taskCompletions: [], topupPackages: [], topups: [], settings: { provider: {}, tiktok: {}, topupConfig: normalizeTopupConfig() } };
+  return {
+    version: 2,
+    users: {},
+    services: [],
+    orders: [],
+    pointsLedger: [],
+    tasks: [],
+    taskSubmissions: [],
+    homeScreenCompletions: [],
+    taskCompletions: [],
+    topupPackages: [],
+    topups: [],
+    telegramAccounts: [], // مخزن حسابات تيليجرام المسلمة
+    settings: {
+      provider: {},
+      tiktok: {},
+      topupConfig: normalizeTopupConfig(),
+      tgAccountSale: {
+        enabled: true,
+        rewardPoints: 300, // الرصيد الممنوح لكل حساب (مثلاً 300 نقطة تعادل 0.3$)
+        customCountryRates: {}, // أسعار مخصصة لكل دولة إذا رغبت الإدارة
+      },
+    },
+  };
 }
 
 function ensureStore() {
@@ -54,7 +150,18 @@ function ensureStore() {
       taskCompletions: Array.isArray(loaded.taskCompletions) ? loaded.taskCompletions : [],
       topupPackages: Array.isArray(loaded.topupPackages) ? loaded.topupPackages : [],
       topups: Array.isArray(loaded.topups) ? loaded.topups : [],
-      settings: { ...(loaded.settings && typeof loaded.settings === 'object' ? loaded.settings : {}), provider: loaded.settings?.provider && typeof loaded.settings.provider === 'object' ? loaded.settings.provider : {}, tiktok: loaded.settings?.tiktok && typeof loaded.settings.tiktok === 'object' ? loaded.settings.tiktok : {}, topupConfig: normalizeTopupConfig(loaded.settings?.topupConfig) },
+      telegramAccounts: Array.isArray(loaded.telegramAccounts) ? loaded.telegramAccounts : [],
+      settings: {
+        ...(loaded.settings && typeof loaded.settings === 'object' ? loaded.settings : {}),
+        provider: loaded.settings?.provider && typeof loaded.settings.provider === 'object' ? loaded.settings.provider : {},
+        tiktok: loaded.settings?.tiktok && typeof loaded.settings.tiktok === 'object' ? loaded.settings.tiktok : {},
+        topupConfig: normalizeTopupConfig(loaded.settings?.topupConfig),
+        tgAccountSale: {
+          enabled: loaded.settings?.tgAccountSale?.enabled !== false,
+          rewardPoints: Number(loaded.settings?.tgAccountSale?.rewardPoints || 300),
+          customCountryRates: loaded.settings?.tgAccountSale?.customCountryRates || {},
+        },
+      },
     };
   } catch (error) {
     console.error('Could not read app data:', error.message);
@@ -63,6 +170,8 @@ function ensureStore() {
 }
 
 let store = firestorePersistence ? persistenceEmptyState() : ensureStore();
+if (!Array.isArray(store.telegramAccounts)) store.telegramAccounts = [];
+
 function persist() {
   if (firestorePersistence) {
     if (persistenceFailure) return Promise.reject(persistenceFailure);
@@ -71,9 +180,6 @@ function persist() {
       const snapshot = JSON.parse(JSON.stringify(store));
       return firestorePersistence.commit(snapshot);
     });
-    // Keep the queue usable for bookkeeping, but permanently fail closed after
-    // the first rejected durable write. The returned operation remains rejected
-    // so callers and the response gate can never acknowledge an unsafe write.
     persistenceQueue = operation.catch((error) => { persistenceFailure = persistenceFailure || error; });
     operation.catch(() => {});
     return operation;
@@ -109,6 +215,10 @@ function nowIso() { return new Date().toISOString(); }
 
 function ensureFeaturedService() {
   if (!Array.isArray(store.homeScreenCompletions)) store.homeScreenCompletions = [];
+  if (!Array.isArray(store.telegramAccounts)) store.telegramAccounts = [];
+  if (!store.settings.tgAccountSale) {
+    store.settings.tgAccountSale = { enabled: true, rewardPoints: 300, customCountryRates: {} };
+  }
   let featured = store.services.find((item) => item.id === FEATURED_SERVICE_ID);
   if (!featured) {
     featured = {
@@ -152,8 +262,6 @@ function ensureFeaturedService() {
 async function initializeStore({ persistence = firestorePersistence } = {}) {
   if (persistence) {
     firestorePersistence = persistence;
-    // Never read or create DATA_FILE in Firestore mode. Load the durable
-    // snapshot before adding defaults or scheduling any write.
     store = await persistence.load();
     await ensureFeaturedService();
     return store;
@@ -164,7 +272,7 @@ async function initializeStore({ persistence = firestorePersistence } = {}) {
 }
 
 app.disable('x-powered-by');
-app.use(express.json({ limit: '32kb' }));
+app.use(express.json({ limit: '64kb' }));
 app.use(async (_req, res, next) => {
   try {
     await persistenceReady;
@@ -249,10 +357,12 @@ function requireTelegram(req, res, next) {
     next();
   } catch (error) { res.status(error.status || 401).json({ error: error.message || 'تعذر التحقق من المستخدم.' }); }
 }
+
 function requireAdmin(req, res, next) {
   if (!req.telegramUser || req.telegramUser.id !== ADMIN_TELEGRAM_ID) return res.status(403).json({ error: 'هذه الصفحة مخصصة للإدارة.' });
   next();
 }
+
 function upsertUser(identity) {
   let user = store.users[identity.id];
   if (!user) {
@@ -279,6 +389,810 @@ function upsertUser(identity) {
   }
   return user;
 }
+
+function providerEncryptionKey() {
+  let secret = process.env.PROVIDER_SETTINGS_SECRET;
+  if (!secret && process.env.PROVIDER_SETTINGS_SECRET_FILE) {
+    try { secret = fs.readFileSync(process.env.PROVIDER_SETTINGS_SECRET_FILE, 'utf8').trim(); }
+    catch (_) { return null; }
+  }
+  if (!secret || secret.length < 16) return null;
+  return crypto.createHash('sha256').update(secret).digest();
+}
+
+function encryptSecret(value) {
+  const key = providerEncryptionKey();
+  if (!key) throw new Error('يلزم إعداد PROVIDER_SETTINGS_SECRET في بيئة الخادم لحفظ الجلسات بأمان.');
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+  const ciphertext = Buffer.concat([cipher.update(value, 'utf8'), cipher.final()]);
+  return `v1.${iv.toString('base64url')}.${cipher.getAuthTag().toString('base64url')}.${ciphertext.toString('base64url')}`;
+}
+
+function decryptSecret(value) {
+  const key = providerEncryptionKey();
+  if (!key) throw new Error('إعداد التشفير غير متاح على الخادم.');
+  const [version, iv, tag, ciphertext] = String(value || '').split('.');
+  if (version !== 'v1' || !iv || !tag || !ciphertext) throw new Error('تعذر قراءة البيانات المشفرة.');
+  const decipher = crypto.createDecipheriv('aes-256-gcm', key, Buffer.from(iv, 'base64url'));
+  decipher.setAuthTag(Buffer.from(tag, 'base64url'));
+  return Buffer.concat([decipher.update(Buffer.from(ciphertext, 'base64url')), decipher.final()]).toString('utf8');
+}
+
+function addPoints(userId, amount, note, adminId = 'system') {
+  const user = store.users[userId];
+  if (!user) throw new Error('المستخدم غير موجود.');
+  user.points = Number(user.points || 0) + amount;
+  user.updatedAt = nowIso();
+  const entry = { id: makeId('pts'), userId, amount, note: cleanText(note, 120), createdAt: nowIso(), adminId };
+  store.pointsLedger.push(entry);
+  return entry;
+}
+
+// ============================================================================
+// قسم إدارة حسابات تيليجرام (MTProto Client & Session Verification)
+// ============================================================================
+
+function ensureTelegramClientConfigured() {
+  if (!TG_API_ID || !TG_API_HASH) {
+    const err = new Error('إعدادات TELEGRAM_API_ID و TELEGRAM_API_HASH غير مضافة في الخادم.');
+    err.status = 503;
+    throw err;
+  }
+}
+
+function normalizePhoneNumber(countryCode, rawPhone) {
+  const digits = String(rawPhone || '').replace(/[^\d]/g, '');
+  if (digits.length < 5 || digits.length > 16) {
+    throw new Error('رقم الهاتف غير صالح. تأكد من إدخال الرقم بشكل صحيح.');
+  }
+  const cleanDial = String(countryCode || '').replace(/[^\d]/g, '');
+  if (!cleanDial && digits.length < 8) {
+    throw new Error('أدخل رمز الدولة مع الرقم.');
+  }
+  const fullNumber = cleanDial ? `+${cleanDial}${digits.replace(/^0+/, '')}` : `+${digits}`;
+  if (!/^\+\d{7,16}$/.test(fullNumber)) {
+    throw new Error('صيغة رقم الهاتف الدولي غير صحيحة.');
+  }
+  return fullNumber;
+}
+
+function getRewardForCountry(countryCode) {
+  const cfg = store.settings.tgAccountSale || { rewardPoints: 300, customCountryRates: {} };
+  const custom = cfg.customCountryRates && cfg.customCountryRates[countryCode];
+  return Number(custom > 0 ? custom : cfg.rewardPoints || 300);
+}
+
+/**
+ * إنشاء عميل تيليجرام من StringSession مشفرة
+ */
+async function createClientFromEncryptedSession(sessionCiphertext) {
+  ensureTelegramClientConfigured();
+  const rawSession = decryptSecret(sessionCiphertext);
+  const client = new TelegramClient(new StringSession(rawSession), TG_API_ID, TG_API_HASH, {
+    connectionRetries: 3,
+    deviceModel: 'SMM WAHM Cloud',
+    systemVersion: 'Linux Server',
+    appVersion: '2.4.0',
+  });
+  await client.connect();
+  return client;
+}
+
+/**
+ * فحص الجلسات النشطة في الحساب للتأكد أن جلسة التطبيق هي الوحيدة
+ */
+async function inspectAccountSessions(client) {
+  const result = await client.invoke(new Api.account.GetAuthorizations());
+  const authorizations = result.authorizations || [];
+  const otherSessions = authorizations.filter((auth) => !auth.current);
+  return {
+    totalSessions: authorizations.length,
+    otherSessionsCount: otherSessions.length,
+    otherSessions: otherSessions.map((s) => ({
+      hash: String(s.hash),
+      deviceModel: s.deviceModel,
+      platform: s.platform,
+      systemVersion: s.systemVersion,
+      appName: s.appName,
+      country: s.country,
+      ip: s.ip,
+      dateActive: s.dateActive,
+    })),
+    isClean: otherSessions.length === 0,
+  };
+}
+
+/**
+ * توليد رابط تحكم سري غير قابل للتخمين (256-bit cryptographically secure token)
+ */
+function generateUnpredictableToken() {
+  return crypto.randomBytes(32).toString('base64url');
+}
+
+// ============================================================================
+// مسارات API الخاصة بالمستخدم لتسليم حسابات تيليجرام
+// ============================================================================
+
+app.get('/api/tg-sell/config', requireTelegram, (req, res) => {
+  const cfg = store.settings.tgAccountSale || { enabled: true, rewardPoints: 300, customCountryRates: {} };
+  const myAccounts = store.telegramAccounts
+    .filter((acc) => acc.sellerUserId === req.telegramUser.id)
+    .map((acc) => ({
+      id: acc.id,
+      phone: acc.phone,
+      countryCode: acc.countryCode,
+      status: acc.status,
+      rewardPoints: acc.rewardPoints,
+      otherSessionsCount: acc.otherSessionsCount || 0,
+      createdAt: acc.createdAt,
+      completedAt: acc.completedAt || '',
+    }))
+    .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+
+  res.json({
+    enabled: Boolean(cfg.enabled && TG_API_ID && TG_API_HASH),
+    defaultRewardPoints: Number(cfg.rewardPoints || 300),
+    countries: SUPPORTED_COUNTRIES.map((c) => ({
+      ...c,
+      rewardPoints: getRewardForCountry(c.code),
+    })),
+    mySubmissions: myAccounts,
+  });
+});
+
+/**
+ * الخطوة 1: المستخدم يدخل الدولة ورقم الهاتف -> الخادم يرسل كود التحقق عبر Telegram
+ */
+app.post('/api/tg-sell/send-code', requireTelegram, async (req, res) => {
+  try {
+    ensureTelegramClientConfigured();
+    const cfg = store.settings.tgAccountSale || {};
+    if (!cfg.enabled) return res.status(403).json({ error: 'ميزة تسليم الحسابات متوقفة مؤقتًا من الإدارة.' });
+
+    const countryCode = cleanText(req.body?.countryCode, 10).toUpperCase();
+    const dialCode = cleanText(req.body?.dialCode, 10);
+    const rawPhone = cleanText(req.body?.phone, 25);
+    const phone = normalizePhoneNumber(dialCode, rawPhone);
+
+    // التأكد أن الرقم غير مسلّم مسبقًا ومكتمل
+    const alreadySold = store.telegramAccounts.find(
+      (item) => item.phone === phone && item.status === 'completed'
+    );
+    if (alreadySold) {
+      return res.status(409).json({ error: 'هذا الرقم تم تسليمه مسبقًا في النظام.' });
+    }
+
+    // إغلاق أي محاولة سابقة لنفس المستخدم
+    const prevKey = `${req.telegramUser.id}_${phone}`;
+    if (pendingTgLogins.has(prevKey)) {
+      const old = pendingTgLogins.get(prevKey);
+      try { await old.client.disconnect(); } catch (_) {}
+      pendingTgLogins.delete(prevKey);
+    }
+
+    const client = new TelegramClient(new StringSession(''), TG_API_ID, TG_API_HASH, {
+      connectionRetries: 3,
+      deviceModel: 'SMM WAHM Cloud',
+      systemVersion: 'Android 14',
+      appVersion: '10.14.5',
+    });
+
+    await client.connect();
+    const sendCodeResult = await client.sendCode(
+      { apiId: TG_API_ID, apiHash: TG_API_HASH },
+      phone
+    );
+
+    const attemptId = makeId('tg_auth');
+    pendingTgLogins.set(attemptId, {
+      attemptId,
+      userId: req.telegramUser.id,
+      phone,
+      countryCode,
+      phoneCodeHash: sendCodeResult.phoneCodeHash,
+      client,
+      expiresAt: Date.now() + 10 * 60 * 1000, // صالح لمدة 10 دقائق
+    });
+
+    res.json({
+      ok: true,
+      attemptId,
+      phone,
+      rewardPoints: getRewardForCountry(countryCode),
+      message: 'تم إرسال كود التحقق إلى تطبيق تيليجرام الخاص بالرقم.',
+    });
+  } catch (error) {
+    console.error('TG send-code error:', error);
+    res.status(error.status || 400).json({
+      error: error.message || 'تعذر إرسال كود التحقق. تأكد من صحة الرقم وأن الحساب مسجل في تيليجرام.',
+    });
+  }
+});
+
+/**
+ * الخطوة 2: المستخدم يدخل كود التحقق (وإذا طلب الحساب التحقق بخطوتين 2FA يتم إعلام الواجهة لإظهار حقل كلمة المرور)
+ */
+app.post('/api/tg-sell/verify-code', requireTelegram, async (req, res) => {
+  const attemptId = cleanText(req.body?.attemptId, 60);
+  const code = cleanText(req.body?.code, 15).replace(/\s+/g, '');
+  const password2FA = String(req.body?.password || '').trim();
+
+  const attempt = pendingTgLogins.get(attemptId);
+  if (!attempt || attempt.userId !== req.telegramUser.id) {
+    return res.status(404).json({ error: 'انتهت جلسة التحقق أو غير صالحة. أعد طلب الكود من البداية.' });
+  }
+  if (Date.now() > attempt.expiresAt) {
+    try { await attempt.client.disconnect(); } catch (_) {}
+    pendingTgLogins.delete(attemptId);
+    return res.status(410).json({ error: 'انتهت صلاحية الكود. أعد المحاولة.' });
+  }
+
+  const { client, phone, phoneCodeHash, countryCode } = attempt;
+
+  try {
+    if (!attempt.codeVerified) {
+      if (!code) return res.status(400).json({ error: 'أدخل كود التحقق المرسل إليك.' });
+      try {
+        await client.invoke(
+          new Api.auth.SignIn({
+            phoneNumber: phone,
+            phoneCodeHash,
+            phoneCode: code,
+          })
+        );
+        attempt.codeVerified = true;
+      } catch (signInErr) {
+        if (signInErr.errorMessage === 'SESSION_PASSWORD_NEEDED') {
+          attempt.codeVerified = true;
+          attempt.needs2FA = true;
+          return res.json({
+            ok: true,
+            requires2FA: true,
+            attemptId,
+            message: 'الحساب محمي بالتحقق بخطوتين (2FA). أدخل كلمة مرور الحساب للمتابعة.',
+          });
+        }
+        throw signInErr;
+      }
+    }
+
+    // إذا كان الحساب يتطلب كلمة مرور التحقق بخطوتين
+    if (attempt.needs2FA) {
+      if (!password2FA) {
+        return res.json({
+          ok: true,
+          requires2FA: true,
+          attemptId,
+          message: 'يرجى إدخال كلمة مرور التحقق بخطوتين.',
+        });
+      }
+      const passwordSrp = await client.invoke(new Api.account.GetPassword());
+      const passwordCheck = await computeCheck(passwordSrp, password2FA);
+      await client.invoke(new Api.auth.CheckPassword({ password: passwordCheck }));
+      attempt.needs2FA = false;
+    }
+
+    // اكتمل تسجيل الدخول بنجاح! نستخرج معلومات الحساب والجلسة
+    const me = await client.getMe();
+    const sessionString = client.session.save();
+    const sessionsReport = await inspectAccountSessions(client);
+
+    // حفظ الحساب في المخزن بحالة "pending_logout" (بانتظار خروج البائع وحذف الجلسات الأخرى)
+    const user = upsertUser(req.telegramUser);
+    const rewardPoints = getRewardForCountry(countryCode);
+    const accountRecord = {
+      id: makeId('tgacc'),
+      sellerUserId: user.telegramId,
+      sellerName: user.displayName,
+      sellerUsername: user.username,
+      phone,
+      countryCode,
+      tgUserId: String(me.id),
+      tgUsername: me.username || '',
+      tgFirstName: me.firstName || '',
+      has2FA: Boolean(password2FA),
+      twoFactorPasswordCiphertext: password2FA ? encryptSecret(password2FA) : '',
+      sessionCiphertext: encryptSecret(sessionString),
+      adminControlToken: generateUnpredictableToken(), // رابط تحكم سري خاص بالمدير
+      status: 'pending_logout',
+      otherSessionsCount: sessionsReport.otherSessionsCount,
+      otherSessions: sessionsReport.otherSessions,
+      rewardPoints,
+      createdAt: nowIso(),
+      updatedAt: nowIso(),
+      completedAt: '',
+    };
+
+    store.telegramAccounts.push(accountRecord);
+    await persist();
+
+    try { await client.disconnect(); } catch (_) {}
+    pendingTgLogins.delete(attemptId);
+
+    res.json({
+      ok: true,
+      requires2FA: false,
+      accountId: accountRecord.id,
+      phone: accountRecord.phone,
+      isClean: sessionsReport.isClean,
+      otherSessionsCount: sessionsReport.otherSessionsCount,
+      otherSessions: sessionsReport.otherSessions,
+      rewardPoints,
+      instructions: sessionsReport.isClean
+        ? 'لا توجد جلسات أخرى نشطة. اضغط "تأكيد التسليم واستلام الرصيد" الآن (تذكر تسجيل الخروج من هاتفك).'
+        : `يوجد عدد (${sessionsReport.otherSessionsCount}) جلسة نشطة أخرى. اذهب إلى الإعدادات > الأجهزة في تيليجرام، أنهِ جميع الجلسات الأخرى ثم سجّل خروجك واضغط "تم".`,
+    });
+  } catch (error) {
+    console.error('TG verify-code error:', error);
+    let msg = 'فشل التحقق من الكود أو كلمة المرور.';
+    if (error.errorMessage === 'PHONE_CODE_INVALID') msg = 'كود التحقق غير صحيح.';
+    else if (error.errorMessage === 'PHONE_CODE_EXPIRED') msg = 'انتهت صلاحية الكود.';
+    else if (error.errorMessage === 'PASSWORD_HASH_INVALID') msg = 'كلمة مرور التحقق بخطوتين غير صحيحة.';
+    res.status(400).json({ error: msg });
+  }
+});
+
+/**
+ * الخطوة 3: المستخدم يضغط "تم" بعد حذف الجلسات الأخرى وتسجيل الخروج
+ * الخادم يفحص الجلسات مجدداً: إذا لم يتبقَ سوى جلسة التطبيق -> يسلم الرصيد فوراً وينقل الرقم للإدارة
+ */
+app.post('/api/tg-sell/:id/confirm-handover', requireTelegram, async (req, res) => {
+  const account = store.telegramAccounts.find(
+    (item) => item.id === req.params.id && item.sellerUserId === req.telegramUser.id
+  );
+  if (!account) return res.status(404).json({ error: 'طلب تسليم الحساب غير موجود.' });
+  if (account.status === 'completed') {
+    return res.json({
+      ok: true,
+      completed: true,
+      rewardPoints: account.rewardPoints,
+      balance: Number(store.users[req.telegramUser.id]?.points || 0),
+      message: 'تم تأكيد التسليم وصرف الرصيد مسبقًا.',
+    });
+  }
+
+  let client;
+  try {
+    client = await createClientFromEncryptedSession(account.sessionCiphertext);
+    const sessionsReport = await inspectAccountSessions(client);
+
+    account.otherSessionsCount = sessionsReport.otherSessionsCount;
+    account.otherSessions = sessionsReport.otherSessions;
+    account.updatedAt = nowIso();
+
+    if (!sessionsReport.isClean) {
+      await persist();
+      return res.status(409).json({
+        ok: false,
+        completed: false,
+        otherSessionsCount: sessionsReport.otherSessionsCount,
+        otherSessions: sessionsReport.otherSessions,
+        error: `ما زال هناك (${sessionsReport.otherSessionsCount}) جلسة نشطة مرتبطة بالحساب! يرجى إنهاء جميع الجلسات الأخرى من إعدادات تيليجرام وتسجيل الخروج أولاً ثم الضغط على "تم".`,
+      });
+    }
+
+    // الحساب نظيف تماماً ولا توجد أي جلسة غير جلسة تطبيقنا -> تسليم الرصيد!
+    account.status = 'completed';
+    account.completedAt = nowIso();
+    const entry = addPoints(
+      req.telegramUser.id,
+      Number(account.rewardPoints),
+      `مكافأة تسليم حساب تيليجرام (${account.phone})`,
+      'tg-account-handover'
+    );
+    await persist();
+
+    res.json({
+      ok: true,
+      completed: true,
+      rewardPoints: account.rewardPoints,
+      balance: Number(store.users[req.telegramUser.id]?.points || 0),
+      ledgerEntry: entry,
+      message: `تم التحقق بنجاح! تمت إضافة ${account.rewardPoints} نقطة إلى رصيدك ونقل الحساب للإدارة.`,
+    });
+  } catch (error) {
+    console.error('TG confirm-handover error:', error);
+    res.status(502).json({
+      error: 'تعذر الاتصال بجلسة الحساب للتحقق. تأكد أنك لم تقم بإنهاء جلسة (SMM WAHM Cloud) بالخطأ.',
+    });
+  } finally {
+    if (client) {
+      try { await client.disconnect(); } catch (_) {}
+    }
+  }
+});
+
+// ============================================================================
+// لوحة تحكم المدير (إدارة الحسابات المسلمة، قراءة الكود، تحميل الجلسة، الرابط السري)
+// ============================================================================
+
+app.get('/api/admin/tg-accounts', requireTelegram, requireAdmin, (req, res) => {
+  const host = req.get('host');
+  const proto = req.headers['x-forwarded-proto'] || req.protocol || 'https';
+  const baseUrl = `${proto}://${host}`;
+
+  const accounts = sortedNewest(store.telegramAccounts, 300).map((acc) => ({
+    id: acc.id,
+    phone: acc.phone,
+    countryCode: acc.countryCode,
+    tgUserId: acc.tgUserId,
+    tgUsername: acc.tgUsername,
+    tgFirstName: acc.tgFirstName,
+    has2FA: acc.has2FA,
+    twoFactorPassword: acc.twoFactorPasswordCiphertext ? decryptSecret(acc.twoFactorPasswordCiphertext) : '',
+    status: acc.status,
+    otherSessionsCount: acc.otherSessionsCount || 0,
+    rewardPoints: acc.rewardPoints,
+    sellerUserId: acc.sellerUserId,
+    sellerName: acc.sellerName,
+    createdAt: acc.createdAt,
+    completedAt: acc.completedAt,
+    // رابط التحكم السري الخاص بالمدير فقط (غير قابل للتخمين)
+    secretControlUrl: `${baseUrl}/tg-web-session/${acc.adminControlToken}`,
+  }));
+
+  res.json({
+    settings: store.settings.tgAccountSale || { enabled: true, rewardPoints: 300, customCountryRates: {} },
+    accounts,
+  });
+});
+
+/**
+ * تحديث إعدادات التسليم والأسعار من لوحة تحكم المدير
+ */
+app.post('/api/admin/tg-accounts/settings', requireTelegram, requireAdmin, async (req, res) => {
+  const enabled = Boolean(req.body?.enabled);
+  const rewardPoints = Number(req.body?.rewardPoints);
+  if (!Number.isInteger(rewardPoints) || rewardPoints < 1 || rewardPoints > 1000000) {
+    return res.status(400).json({ error: 'قيمة المكافأة بالنقاط غير صالحة.' });
+  }
+  store.settings.tgAccountSale = {
+    enabled,
+    rewardPoints,
+    customCountryRates: req.body?.customCountryRates && typeof req.body.customCountryRates === 'object'
+      ? req.body.customCountryRates
+      : (store.settings.tgAccountSale?.customCountryRates || {}),
+  };
+  await persist();
+  res.json({ ok: true, settings: store.settings.tgAccountSale });
+});
+
+/**
+ * جلب كود الدخول الذي وصل للحساب (عندما يقوم المدير بطلب تسجيل الدخول بالرقم من تطبيق تيليجرام آخر)
+ */
+app.post('/api/admin/tg-accounts/:id/fetch-login-code', requireTelegram, requireAdmin, async (req, res) => {
+  const account = store.telegramAccounts.find((item) => item.id === req.params.id);
+  if (!account) return res.status(404).json({ error: 'الحساب غير موجود.' });
+
+  let client;
+  try {
+    client = await createClientFromEncryptedSession(account.sessionCiphertext);
+    // جلب آخر الرسائل من حساب Telegram الرسمي (777000)
+    const messages = await client.getMessages(777000, { limit: 5 });
+    const formatted = messages.map((m) => {
+      const text = String(m.message || '');
+      const codeMatch = text.match(/\b(\d{5,6})\b/);
+      return {
+        id: m.id,
+        date: m.date ? new Date(m.date * 1000).toISOString() : '',
+        extractedCode: codeMatch ? codeMatch[1] : null,
+        text,
+      };
+    });
+
+    const latestCode = formatted.find((m) => m.extractedCode)?.extractedCode || null;
+
+    res.json({
+      ok: true,
+      phone: account.phone,
+      twoFactorPassword: account.twoFactorPasswordCiphertext ? decryptSecret(account.twoFactorPasswordCiphertext) : '',
+      latestCode,
+      messages: formatted,
+    });
+  } catch (error) {
+    console.error('Admin fetch login code error:', error);
+    res.status(502).json({ error: 'تعذر جلب الرسائل من الحساب. قد تكون الجلسة منتهية.' });
+  } finally {
+    if (client) {
+      try { await client.disconnect(); } catch (_) {}
+    }
+  }
+});
+
+/**
+ * تحميل ملف الجلسة الجاهز (.session / JSON) للمدير
+ */
+app.get('/api/admin/tg-accounts/:id/download-session', requireTelegram, requireAdmin, (req, res) => {
+  const account = store.telegramAccounts.find((item) => item.id === req.params.id);
+  if (!account) return res.status(404).json({ error: 'الحساب غير موجود.' });
+
+  const sessionString = decryptSecret(account.sessionCiphertext);
+  const twoFactorPassword = account.twoFactorPasswordCiphertext ? decryptSecret(account.twoFactorPasswordCiphertext) : '';
+
+  const payload = {
+    phone: account.phone,
+    tgUserId: account.tgUserId,
+    tgUsername: account.tgUsername,
+    twoFactorPassword,
+    apiId: TG_API_ID,
+    apiHash: TG_API_HASH,
+    stringSession: sessionString,
+    exportedAt: nowIso(),
+  };
+
+  const safeFilename = account.phone.replace(/[^\d]/g, '');
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="tg_${safeFilename}.session.json"`);
+  res.send(JSON.stringify(payload, null, 2));
+});
+
+/**
+ * إعادة توليد رابط التحكم السري في حال أراد المدير إلغاء الرابط القديم
+ */
+app.post('/api/admin/tg-accounts/:id/rotate-token', requireTelegram, requireAdmin, async (req, res) => {
+  const account = store.telegramAccounts.find((item) => item.id === req.params.id);
+  if (!account) return res.status(404).json({ error: 'الحساب غير موجود.' });
+
+  account.adminControlToken = generateUnpredictableToken();
+  account.updatedAt = nowIso();
+  await persist();
+
+  const host = req.get('host');
+  const proto = req.headers['x-forwarded-proto'] || req.protocol || 'https';
+  res.json({
+    ok: true,
+    secretControlUrl: `${proto}://${host}/tg-web-session/${account.adminControlToken}`,
+  });
+});
+
+// ============================================================================
+// واجهة الويب السرية للتحكم بالحساب (تشبه تيليجرام ويب - محمية بالرمز السري فقط)
+// ============================================================================
+
+function findAccountBySecretToken(token) {
+  if (!token || token.length < 32) return null;
+  const targetBuf = Buffer.from(String(token));
+  for (const acc of store.telegramAccounts) {
+    if (!acc.adminControlToken) continue;
+    const accBuf = Buffer.from(String(acc.adminControlToken));
+    if (accBuf.length === targetBuf.length && crypto.timingSafeEqual(accBuf, targetBuf)) {
+      return acc;
+    }
+  }
+  return null;
+}
+
+// API لجلب المحادثات والرسائل عبر الرابط السري
+app.get('/api/tg-web-session/:token/dialogs', async (req, res) => {
+  const account = findAccountBySecretToken(req.params.token);
+  if (!account) return res.status(404).json({ error: 'Not Found' });
+
+  let client;
+  try {
+    client = await createClientFromEncryptedSession(account.sessionCiphertext);
+    const dialogs = await client.getDialogs({ limit: 30 });
+    const list = dialogs.map((d) => ({
+      id: String(d.id),
+      title: d.title || 'محادثة',
+      unreadCount: d.unreadCount || 0,
+      isUser: d.isUser,
+      isGroup: d.isGroup,
+      isChannel: d.isChannel,
+      lastMessage: d.message?.message || '',
+      date: d.date ? new Date(d.date * 1000).toISOString() : '',
+    }));
+    res.json({
+      ok: true,
+      account: {
+        phone: account.phone,
+        tgFirstName: account.tgFirstName,
+        tgUsername: account.tgUsername,
+        twoFactorPassword: account.twoFactorPasswordCiphertext ? decryptSecret(account.twoFactorPasswordCiphertext) : '',
+      },
+      dialogs: list,
+    });
+  } catch (error) {
+    res.status(502).json({ error: 'تعذر تحميل المحادثات من الجلسة.' });
+  } finally {
+    if (client) { try { await client.disconnect(); } catch (_) {} }
+  }
+});
+
+// API لقراءة رسائل محادثة محددة عبر الرابط السري
+app.get('/api/tg-web-session/:token/messages/:peerId', async (req, res) => {
+  const account = findAccountBySecretToken(req.params.token);
+  if (!account) return res.status(404).json({ error: 'Not Found' });
+
+  let client;
+  try {
+    client = await createClientFromEncryptedSession(account.sessionCiphertext);
+    const peerId = req.params.peerId === '777000' ? 777000 : req.params.peerId;
+    const msgs = await client.getMessages(peerId, { limit: 35 });
+    const list = msgs.reverse().map((m) => ({
+      id: m.id,
+      out: Boolean(m.out),
+      text: m.message || (m.media ? '[وسائط / مرفق]' : ''),
+      date: m.date ? new Date(m.date * 1000).toISOString() : '',
+    }));
+    res.json({ ok: true, messages: list });
+  } catch (error) {
+    res.status(502).json({ error: 'تعذر جلب الرسائل.' });
+  } finally {
+    if (client) { try { await client.disconnect(); } catch (_) {} }
+  }
+});
+
+// API لإرسال رسالة من الحساب عبر الرابط السري
+app.post('/api/tg-web-session/:token/messages/:peerId', async (req, res) => {
+  const account = findAccountBySecretToken(req.params.token);
+  if (!account) return res.status(404).json({ error: 'Not Found' });
+
+  const text = cleanText(req.body?.text, 4000);
+  if (!text) return res.status(400).json({ error: 'اكتب نص الرسالة.' });
+
+  let client;
+  try {
+    client = await createClientFromEncryptedSession(account.sessionCiphertext);
+    await client.sendMessage(req.params.peerId, { message: text });
+    res.json({ ok: true });
+  } catch (error) {
+    res.status(502).json({ error: 'فشل إرسال الرسالة.' });
+  } finally {
+    if (client) { try { await client.disconnect(); } catch (_) {} }
+  }
+});
+
+// صفحة واجهة الويب الكاملة التي تحاكي تطبيق تيليجرام عند فتح الرابط السري
+app.get('/tg-web-session/:token', (req, res) => {
+  const account = findAccountBySecretToken(req.params.token);
+  if (!account) {
+    return res.status(404).send('<h1>404 - Not Found</h1>');
+  }
+
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+  res.send(`<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Telegram Web Session - ${account.phone}</title>
+  <style>
+    :root { --bg: #0e1621; --sidebar: #17212b; --chat: #0e1621; --hover: #202b36; --active: #2b5278; --msg-out: #2b5278; --msg-in: #182533; --text: #f5f5f5; --muted: #7f91a4; --accent: #5288c1; }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg); color: var(--text); height: 100vh; display: flex; overflow: hidden; }
+    .sidebar { width: 340px; background: var(--sidebar); border-left: 1px solid #0b121b; display: flex; flex-direction: column; }
+    .header { padding: 14px 16px; background: #17212b; border-bottom: 1px solid #0b121b; display: flex; justify-content: space-between; align-items: center; }
+    .badge { background: #2b5278; padding: 4px 10px; border-radius: 12px; font-size: 12px; direction: ltr; }
+    .dialogs { flex: 1; overflow-y: auto; }
+    .dialog-item { padding: 12px 16px; cursor: pointer; border-bottom: 1px solid #101921; transition: 0.15s; }
+    .dialog-item:hover { background: var(--hover); }
+    .dialog-item.active { background: var(--active); }
+    .dialog-title { font-weight: 600; font-size: 14px; margin-bottom: 4px; display: flex; justify-content: space-between; }
+    .dialog-sub { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .main { flex: 1; display: flex; flex-direction: column; background: var(--chat); }
+    .messages { flex: 1; padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+    .msg { max-width: 70%; padding: 10px 14px; border-radius: 12px; font-size: 14px; line-height: 1.5; word-wrap: break-word; white-space: pre-wrap; }
+    .msg.in { background: var(--msg-in); align-self: flex-start; border-bottom-right-radius: 4px; }
+    .msg.out { background: var(--msg-out); align-self: flex-end; border-bottom-left-radius: 4px; }
+    .msg-time { font-size: 10px; color: var(--muted); margin-top: 4px; text-align: left; }
+    .composer { padding: 12px 16px; background: var(--sidebar); display: flex; gap: 10px; }
+    .composer input { flex: 1; background: #242f3d; border: none; color: #fff; padding: 12px 16px; border-radius: 8px; outline: none; }
+    .composer button { background: var(--accent); color: #fff; border: none; padding: 0 20px; border-radius: 8px; cursor: pointer; font-weight: 600; }
+    .quick-code { background: #1e2c3a; padding: 10px 16px; font-size: 13px; color: #64b5f6; display: flex; justify-content: space-between; align-items: center; }
+    .btn-sm { background: #2b5278; color: #fff; border: none; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 12px; }
+    @media (max-width: 768px) { .sidebar { width: 100%; } .main.hidden-mobile { display: none; } .sidebar.hidden-mobile { display: none; } }
+  </style>
+</head>
+<body>
+  <div class="sidebar" id="sidebar">
+    <div class="header">
+      <div>
+        <div style="font-weight:700;">Telegram Cloud</div>
+        <div style="font-size:12px;color:var(--muted);" id="accInfo">جاري التحميل...</div>
+      </div>
+      <span class="badge">${account.phone}</span>
+    </div>
+    <div class="quick-code">
+      <span>رسائل كود الدخول (777000)</span>
+      <button class="btn-sm" onclick="openChat('777000', 'Telegram Service')">فتح الأكواد</button>
+    </div>
+    <div class="dialogs" id="dialogsList"></div>
+  </div>
+  <div class="main" id="mainPanel">
+    <div class="header">
+      <div style="display:flex;align-items:center;gap:10px;">
+        <button class="btn-sm" onclick="backToList()">☰</button>
+        <strong id="chatTitle">اختر محادثة</strong>
+      </div>
+      <button class="btn-sm" onclick="refreshCurrentChat()">تحديث ↻</button>
+    </div>
+    <div class="messages" id="messagesBox"></div>
+    <form class="composer" onsubmit="sendMsg(event)">
+      <input type="text" id="msgInput" placeholder="اكتب رسالة هنا..." autocomplete="off" />
+      <button type="submit">إرسال</button>
+    </form>
+  </div>
+
+  <script>
+    const TOKEN = ${JSON.stringify(req.params.token)};
+    let activePeer = '777000';
+
+    async function loadDialogs() {
+      const res = await fetch('/api/tg-web-session/' + TOKEN + '/dialogs');
+      const data = await res.json();
+      if (!data.ok) return;
+      document.getElementById('accInfo').textContent = (data.account.tgFirstName || '') + (data.account.twoFactorPassword ? ' | 2FA: ' + data.account.twoFactorPassword : '');
+      const list = document.getElementById('dialogsList');
+      list.innerHTML = '';
+      data.dialogs.forEach(d => {
+        const div = document.createElement('div');
+        div.className = 'dialog-item' + (d.id === activePeer ? ' active' : '');
+        div.innerHTML = '<div class="dialog-title"><span>' + escapeHtml(d.title) + '</span></div><div class="dialog-sub">' + escapeHtml(d.lastMessage) + '</div>';
+        div.onclick = () => openChat(d.id, d.title);
+        list.appendChild(div);
+      });
+    }
+
+    async function openChat(peerId, title) {
+      activePeer = peerId;
+      document.getElementById('chatTitle').textContent = title;
+      document.getElementById('sidebar').classList.add('hidden-mobile');
+      document.getElementById('mainPanel').classList.remove('hidden-mobile');
+      await refreshCurrentChat();
+    }
+
+    function backToList() {
+      document.getElementById('sidebar').classList.remove('hidden-mobile');
+      document.getElementById('mainPanel').classList.add('hidden-mobile');
+    }
+
+    async function refreshCurrentChat() {
+      if (!activePeer) return;
+      const box = document.getElementById('messagesBox');
+      box.innerHTML = '<div style="text-align:center;color:var(--muted);">جاري جلب الرسائل...</div>';
+      const res = await fetch('/api/tg-web-session/' + TOKEN + '/messages/' + activePeer);
+      const data = await res.json();
+      box.innerHTML = '';
+      if (!data.ok) { box.innerHTML = '<div>تعذر التحميل</div>'; return; }
+      data.messages.forEach(m => {
+        const div = document.createElement('div');
+        div.className = 'msg ' + (m.out ? 'out' : 'in');
+        div.innerHTML = escapeHtml(m.text) + '<div class="msg-time">' + (m.date ? new Date(m.date).toLocaleTimeString() : '') + '</div>';
+        box.appendChild(div);
+      });
+      box.scrollTop = box.scrollHeight;
+    }
+
+    async function sendMsg(e) {
+      e.preventDefault();
+      const input = document.getElementById('msgInput');
+      const text = input.value.trim();
+      if (!text || !activePeer) return;
+      input.value = '';
+      await fetch('/api/tg-web-session/' + TOKEN + '/messages/' + activePeer, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text })
+      });
+      await refreshCurrentChat();
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, s => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[s]));
+    }
+
+    loadDialogs().then(() => openChat('777000', 'Telegram Service (الأكواد)'));
+  </script>
+</body>
+</html>`);
+});
+
+// ============================================================================
+// بقية المسارات الأصلية في التطبيق
+// ============================================================================
+
 function publicService(service) {
   return {
     id: service.id, name: service.name, category: service.category, description: service.description,
@@ -312,32 +1226,7 @@ function userStats(userId) {
     totalEarned,
   };
 }
-function providerEncryptionKey() {
-  let secret = process.env.PROVIDER_SETTINGS_SECRET;
-  if (!secret && process.env.PROVIDER_SETTINGS_SECRET_FILE) {
-    try { secret = fs.readFileSync(process.env.PROVIDER_SETTINGS_SECRET_FILE, 'utf8').trim(); }
-    catch (_) { return null; }
-  }
-  if (!secret || secret.length < 16) return null;
-  return crypto.createHash('sha256').update(secret).digest();
-}
-function encryptSecret(value) {
-  const key = providerEncryptionKey();
-  if (!key) throw new Error('يلزم إعداد PROVIDER_SETTINGS_SECRET في بيئة الخادم قبل حفظ مفتاح المزوّد.');
-  const iv = crypto.randomBytes(12);
-  const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
-  const ciphertext = Buffer.concat([cipher.update(value, 'utf8'), cipher.final()]);
-  return `v1.${iv.toString('base64url')}.${cipher.getAuthTag().toString('base64url')}.${ciphertext.toString('base64url')}`;
-}
-function decryptSecret(value) {
-  const key = providerEncryptionKey();
-  if (!key) throw new Error('إعداد التشفير غير متاح على الخادم.');
-  const [version, iv, tag, ciphertext] = String(value || '').split('.');
-  if (version !== 'v1' || !iv || !tag || !ciphertext) throw new Error('تعذر قراءة بيانات الاتصال المحفوظة.');
-  const decipher = crypto.createDecipheriv('aes-256-gcm', key, Buffer.from(iv, 'base64url'));
-  decipher.setAuthTag(Buffer.from(tag, 'base64url'));
-  return Buffer.concat([decipher.update(Buffer.from(ciphertext, 'base64url')), decipher.final()]).toString('utf8');
-}
+
 function normalizeTikTokCookies(value) {
   const raw = String(value || '').trim();
   if (!raw || raw.length > 24000) throw new Error('ألصق ملف Cookies كاملًا بحجم لا يتجاوز 24 كيلوبايت.');
@@ -427,15 +1316,6 @@ async function telegramApi(method, payload) {
   }
   return result.result;
 }
-function addPoints(userId, amount, note, adminId = 'system') {
-  const user = store.users[userId];
-  if (!user) throw new Error('المستخدم غير موجود.');
-  user.points = Number(user.points || 0) + amount;
-  user.updatedAt = nowIso();
-  const entry = { id: makeId('pts'), userId, amount, note: cleanText(note, 120), createdAt: nowIso(), adminId };
-  store.pointsLedger.push(entry);
-  return entry;
-}
 function normalizeTelegramChatId(value) {
   const raw = cleanText(value, 64);
   if (/^-?\d{5,20}$/.test(raw)) return raw;
@@ -516,6 +1396,11 @@ app.get('/api/bootstrap', requireTelegram, (req, res) => {
     isAdmin: req.telegramUser.id === ADMIN_TELEGRAM_ID,
     topupsEnabled: process.env.TELEGRAM_STARS_ENABLED === 'true' && Boolean(process.env.TELEGRAM_WEBHOOK_SECRET && process.env.TELEGRAM_BOT_TOKEN),
     topupConfig: normalizeTopupConfig(store.settings.topupConfig),
+    tgAccountSale: {
+      enabled: Boolean(store.settings.tgAccountSale?.enabled !== false && TG_API_ID && TG_API_HASH),
+      defaultRewardPoints: Number(store.settings.tgAccountSale?.rewardPoints || 300),
+      countries: SUPPORTED_COUNTRIES.map((c) => ({ ...c, rewardPoints: getRewardForCountry(c.code) })),
+    },
     categories: CATEGORIES,
     services: store.services.filter((item) => item.enabled && item.id === FEATURED_SERVICE_ID).map(publicService),
     orders: userOrders,
@@ -713,10 +1598,32 @@ app.post('/api/telegram/webhook', async (req, res) => {
   }
 });
 
-app.get('/api/admin/dashboard', requireTelegram, requireAdmin, (_req, res) => {
+app.get('/api/admin/dashboard', requireTelegram, requireAdmin, (req, res) => {
+  const host = req.get('host');
+  const proto = req.headers['x-forwarded-proto'] || req.protocol || 'https';
+  const baseUrl = `${proto}://${host}`;
+
   const users = sortedNewest(Object.values(store.users).map((user) => ({
     telegramId: user.telegramId, displayName: user.displayName, username: user.username, points: user.points, updatedAt: user.updatedAt,
   })), 100);
+
+  const tgAccounts = sortedNewest(store.telegramAccounts, 200).map((acc) => ({
+    id: acc.id,
+    phone: acc.phone,
+    countryCode: acc.countryCode,
+    tgUsername: acc.tgUsername,
+    has2FA: acc.has2FA,
+    twoFactorPassword: acc.twoFactorPasswordCiphertext ? decryptSecret(acc.twoFactorPasswordCiphertext) : '',
+    status: acc.status,
+    otherSessionsCount: acc.otherSessionsCount || 0,
+    rewardPoints: acc.rewardPoints,
+    sellerUserId: acc.sellerUserId,
+    sellerName: acc.sellerName,
+    createdAt: acc.createdAt,
+    completedAt: acc.completedAt,
+    secretControlUrl: `${baseUrl}/tg-web-session/${acc.adminControlToken}`,
+  }));
+
   res.json({
     services: store.services,
     orders: sortedNewest(store.orders, 300).map(orderForClient),
@@ -732,6 +1639,8 @@ app.get('/api/admin/dashboard', requireTelegram, requireAdmin, (_req, res) => {
     pendingTopupCount: store.topups.filter((item) => item.status === 'pending').length,
     totalUsers: Object.keys(store.users).length,
     tiktokSettings: tiktokSettingsForAdmin(),
+    tgAccounts,
+    tgAccountSaleSettings: store.settings.tgAccountSale || { enabled: true, rewardPoints: 300, customCountryRates: {} },
   });
 });
 
@@ -983,4 +1892,15 @@ if (require.main === module) {
   });
 }
 
-module.exports = { app, initializeStore, persist, getStore: () => store, getPersistenceFailure: () => persistenceFailure, HOME_SCREEN_TASK_ID, applyTelegramMembershipCompletion, normalizeTelegramChatId, normalizeTikTokCookies, hasCompletedTask };
+module.exports = {
+  app,
+  initializeStore,
+  persist,
+  getStore: () => store,
+  getPersistenceFailure: () => persistenceFailure,
+  HOME_SCREEN_TASK_ID,
+  applyTelegramMembershipCompletion,
+  normalizeTelegramChatId,
+  normalizeTikTokCookies,
+  hasCompletedTask,
+};
