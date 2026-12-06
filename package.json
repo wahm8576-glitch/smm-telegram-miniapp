@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "express": "^4.21.2",
-    "firebase-admin": "^13.10.0"
+    "firebase-admin": "^13.10.0",
+    "telegram": "^2.26.22"
   }
 }
