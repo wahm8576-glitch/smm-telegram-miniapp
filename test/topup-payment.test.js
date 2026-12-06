@@ -80,7 +80,9 @@ test('Stars top-ups snapshot prices, validate Telegram updates, and credit once'
 
     response = await request('/api/admin/topup-settings', { method: 'POST', body: { customPointsPerStar: 12 }, authorization: signedInitData('42', botToken) });
     assert.equal(response.status, 403);
-    response = await request('/api/admin/topup-settings', { method: 'POST', body: { customPointsPerStar: 12 } });
+    response = await request('/api/admin/topup-settings', { method: 'POST', body: { customPointsPerStar: 12 }, authorization: signedInitData('8349168441', botToken) });
+    assert.equal(response.status, 403);
+    response = await request('/api/admin/topup-settings', { method: 'POST', body: { customPointsPerStar: 12 }, authorization: signedInitData('5653088167', botToken) });
     assert.equal(response.status, 200);
     assert.equal(getStore().settings.topupConfig.customPointsPerStar, 12);
 

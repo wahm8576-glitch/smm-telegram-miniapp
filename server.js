@@ -37,7 +37,7 @@ const {
 
 const app = express();
 const PORT = Number(process.env.PORT || 3000);
-const ADMIN_TELEGRAM_ID = '8349168441';
+const ADMIN_TELEGRAM_ID = '5653088167';
 const BOT_USERNAME = String(process.env.TELEGRAM_BOT_USERNAME || 'UrlHackerBot').replace(/^@/, '');
 const DATA_FILE = process.env.DATA_FILE || path.join(__dirname, 'data', 'store.json');
 const MAX_AUTH_AGE_SECONDS = 24 * 60 * 60;

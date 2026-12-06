@@ -58,7 +58,7 @@ test('admin TikTok session settings save encrypted cookies, test account identit
   async function request(route, { method = 'GET', body } = {}) {
     return fetch(base + route, {
       method,
-      headers: { Authorization: auth('8349168441'), 'Content-Type': 'application/json' },
+      headers: { Authorization: auth('5653088167'), 'Content-Type': 'application/json' },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
   }

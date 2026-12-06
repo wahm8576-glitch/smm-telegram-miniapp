@@ -1,6 +1,6 @@
 # SMM WAHM Telegram Mini App
 
-A bilingual (Arabic/English) Telegram Mini App for one active service—TikTok comment likes—with user profiles, points, order tracking, admin-managed social tasks, referral tracking, and Telegram Stars top-ups. Admin access is restricted to Telegram ID `8349168441`.
+A bilingual (Arabic/English) Telegram Mini App for one active service—TikTok comment likes—with user profiles, points, order tracking, admin-managed social tasks, referral tracking, and Telegram Stars top-ups. Admin access is restricted to Telegram ID `5653088167`.
 
 ## Run locally
 

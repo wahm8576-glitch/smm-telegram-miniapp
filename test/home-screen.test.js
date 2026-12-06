@@ -53,7 +53,7 @@ test('home-screen shortcut reward is retired without deleting Firestore history'
     assert.equal(response.status, 410);
     assert.match((await response.json()).error, /تم إيقاف مكافأة اختصار الشاشة الرئيسية/);
 
-    response = await request(`/api/admin/tasks/${serverModule.HOME_SCREEN_TASK_ID}`, { id: '8349168441', method: 'PUT', body: { enabled: true, rewardPoints: 50 } });
+    response = await request(`/api/admin/tasks/${serverModule.HOME_SCREEN_TASK_ID}`, { id: '5653088167', method: 'PUT', body: { enabled: true, rewardPoints: 50 } });
     assert.equal(response.status, 410);
     assert.equal(saved.users['42'].points, 19);
     assert.equal(saved.pointsLedger.length, 0);

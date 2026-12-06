@@ -75,10 +75,13 @@ test('Telegram membership tasks are admin-only and reward once, only after confi
     let response = await request('/api/admin/tasks', { method: 'POST', body: { title: 'Join channel', type: 'telegram_membership', chatId: '@samplechannel', actionUrl: 'https://t.me/samplechannel', rewardPoints: 10 } });
     assert.equal(response.status, 403, 'non-admin users cannot create membership tasks');
 
-    response = await request('/api/admin/tasks', { id: '8349168441', method: 'POST', body: { title: 'Join channel', type: 'telegram_membership', chatId: 'https://t.me/samplechannel', actionUrl: 'https://t.me/samplechannel', rewardPoints: 10 } });
+    response = await request('/api/admin/tasks', { id: '8349168441', method: 'POST', body: { title: 'Join channel', type: 'telegram_membership', chatId: '@samplechannel', actionUrl: 'https://t.me/samplechannel', rewardPoints: 10 } });
+    assert.equal(response.status, 403, 'the previous admin ID no longer has access');
+
+    response = await request('/api/admin/tasks', { id: '5653088167', method: 'POST', body: { title: 'Join channel', type: 'telegram_membership', chatId: 'https://t.me/samplechannel', actionUrl: 'https://t.me/samplechannel', rewardPoints: 10 } });
     assert.equal(response.status, 400, 'an invite URL cannot be used as a chat identifier');
 
-    response = await request('/api/admin/tasks', { id: '8349168441', method: 'POST', body: { title: 'Join channel', description: 'Join and verify', type: 'telegram_membership', chatId: '@samplechannel', actionUrl: 'https://t.me/samplechannel', rewardPoints: 10 } });
+    response = await request('/api/admin/tasks', { id: '5653088167', method: 'POST', body: { title: 'Join channel', description: 'Join and verify', type: 'telegram_membership', chatId: '@samplechannel', actionUrl: 'https://t.me/samplechannel', rewardPoints: 10 } });
     assert.equal(response.status, 201);
     const task = (await response.json()).task;
     assert.equal(task.chatId, '@samplechannel');
