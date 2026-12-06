@@ -74,6 +74,85 @@
     legacy_task_note: 'The home-screen shortcut task is disabled. Historical records are preserved and it cannot be re-enabled.',
     task_url: 'Join link or task URL',
   });
+
+  // نصوص ميزة تسليم حسابات تيليجرام مقابل رصيد (عربي / إنجليزي)
+  Object.assign(i18n.ar, {
+    tg_sell_title: 'تسليم حسابات تيليجرام مقابل رصيد',
+    tg_sell_subtitle: 'مكافأة الحساب الواحد',
+    tg_sell_note_1: 'سلّم أي عدد من حسابات تيليجرام — تقدر تضيف رقم بعد رقم.',
+    tg_sell_note_2: 'بعد التسليم نتحقق من خلو الحساب من الجلسات الأخرى ويُضاف الرصيد لحسابك فوراً.',
+    tg_sell_note_3: 'تنبيه: لا تسلّم حساباً تحتاجه — بعد التسليم لن تتمكن من استخدامه.',
+    tg_sell_country: 'الدولة',
+    tg_sell_phone: 'رقم الهاتف (بدون كود الدولة)',
+    tg_sell_custom_dial: 'كود الدولة (مثال: 966)',
+    tg_sell_send_code: 'إرسال الكود',
+    tg_sell_code_label: 'كود التحقق المرسل في تيليجرام',
+    tg_sell_2fa_label: 'كلمة مرور التحقق بخطوتين (2FA)',
+    tg_sell_verify_btn: 'تحقق وتسجيل الدخول',
+    tg_sell_sessions_title: 'فحص الجلسات المرتبطة بالحساب',
+    tg_sell_sessions_desc: 'يجب إنهاء جميع الجلسات الأخرى من (الإعدادات > الأجهزة) في تيليجرام وتسجيل الخروج من هاتفك، ثم الضغط على «تم».',
+    tg_sell_done_btn: 'تم (تحقق واستلام الرصيد)',
+    tg_sell_another_btn: 'تسليم رقم آخر',
+    tg_sell_my_history: 'حساباتي المسلّمة',
+    tg_sell_status_pending: 'بانتظار حذف الجلسات والخروج',
+    tg_sell_status_completed: 'مكتمل (تم إضافة الرصيد)',
+    tab_tg_accounts: 'حسابات TG',
+    admin_tg_title: 'إدارة حسابات تيليجرام المسلمة',
+    admin_tg_enable: 'تفعيل استقبال حسابات تيليجرام',
+    admin_tg_reward: 'مكافأة النقاط الافتراضية للحساب',
+    admin_tg_save: 'حفظ الإعدادات',
+    admin_tg_fetch_code: 'جلب كود الدخول',
+    admin_tg_download: 'تحميل ملف الجلسة',
+    admin_tg_open_web: 'فتح واجهة التحكم (تيليجرام ويب)',
+    admin_tg_copy_link: 'نسخ الرابط السري',
+  });
+  Object.assign(i18n.en, {
+    tg_sell_title: 'Sell Telegram Accounts for Balance',
+    tg_sell_subtitle: 'Reward per account',
+    tg_sell_note_1: 'Submit as many Telegram accounts as you want — one after another.',
+    tg_sell_note_2: 'Once verified that no other active sessions remain, points are credited immediately.',
+    tg_sell_note_3: 'Warning: Do not submit an account you still need — you will lose access.',
+    tg_sell_country: 'Country',
+    tg_sell_phone: 'Phone number (without country code)',
+    tg_sell_custom_dial: 'Country dial code (e.g. 966)',
+    tg_sell_send_code: 'Send Code',
+    tg_sell_code_label: 'Verification code sent to Telegram',
+    tg_sell_2fa_label: 'Two-Step Verification Password (2FA)',
+    tg_sell_verify_btn: 'Verify & Sign In',
+    tg_sell_sessions_title: 'Active Sessions Check',
+    tg_sell_sessions_desc: 'Terminate all other sessions in Telegram (Settings > Devices) and log out from your device, then tap "Done".',
+    tg_sell_done_btn: 'Done (Verify & Claim Balance)',
+    tg_sell_another_btn: 'Submit Another Number',
+    tg_sell_my_history: 'My Submitted Accounts',
+    tg_sell_status_pending: 'Awaiting session logout',
+    tg_sell_status_completed: 'Completed (Credited)',
+    tab_tg_accounts: 'TG Accounts',
+    admin_tg_title: 'Submitted Telegram Accounts',
+    admin_tg_enable: 'Enable Telegram account submissions',
+    admin_tg_reward: 'Default points reward per account',
+    admin_tg_save: 'Save Settings',
+    admin_tg_fetch_code: 'Get Login Code',
+    admin_tg_download: 'Download Session File',
+    admin_tg_open_web: 'Open Web Control (Telegram UI)',
+    admin_tg_copy_link: 'Copy Secret Link',
+  });
+
+  // حالة خطوات تسليم حساب تيليجرام
+  const tgSellState = {
+    step: 'phone', // phone | code | sessions | done
+    selectedCountry: 'SA',
+    customDial: '',
+    phone: '',
+    attemptId: '',
+    requires2FA: false,
+    accountId: '',
+    rewardPoints: 300,
+    otherSessions: [],
+    instructions: '',
+    mySubmissions: [],
+    _loadedOnce: false,
+  };
+
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
   const pageContent = $('#pageContent');
@@ -220,6 +299,16 @@
       <section class="section-block"><div class="section-heading"><div><span class="eyebrow">${escapeHTML(t('quick_stats'))}</span><h2>${escapeHTML(t('quick_stats'))}</h2></div><button class="text-button" data-go="profile">${escapeHTML(t('profile_title'))}${icon('arrow')}</button></div>
         <div class="stats-grid">${statCard(t('orders'), stats.totalOrders, 'orders')}${statCard(t('tasks'), stats.approvedTasks, 'tasks', 'mint')}${statCard(t('invites'), stats.referrals, 'referral', 'violet')}</div>
       </section>
+      <section class="section-block">
+        <article class="service-card" style="cursor:pointer" data-go="services">
+          <div class="service-icon" style="background:linear-gradient(135deg,#0088cc,#00aaff);color:#fff;">📱</div>
+          <div class="service-info">
+            <div class="service-heading"><strong>${escapeHTML(t('tg_sell_title'))}</strong><span class="tag">+${num(state.data.tgAccountSale?.defaultRewardPoints || 300)} ${escapeHTML(t('points'))}</span></div>
+            <p>${escapeHTML(t('tg_sell_note_2'))}</p>
+          </div>
+          <button class="arrow-button" type="button" data-go="services" aria-label="${escapeHTML(t('tg_sell_title'))}">${icon('arrow')}</button>
+        </article>
+      </section>
       <div class="home-grid">
         <section class="section-block"><div class="section-heading"><div><span class="eyebrow">${escapeHTML(t('available_service'))}</span><h2>${escapeHTML(t('tik_comment_title'))}</h2></div><button class="text-button" data-go="services">${escapeHTML(t('all_services'))}${icon('arrow')}</button></div>
           ${state.data.services.length ? `<div class="service-list">${state.data.services.map((service) => serviceCard(service, true)).join('')}</div>` : `<div class="empty-card"><span class="empty-icon">${icon('spark')}</span><strong>${escapeHTML(t('coming_soon'))}</strong><p>${escapeHTML(t('unavailable_desc'))}</p></div>`}
@@ -234,10 +323,12 @@
     const services = state.data.services;
     const selected = state.orderService && services.find((item) => item.id === state.orderService);
     pageContent.innerHTML = `<section class="page-heading"><span class="eyebrow">${escapeHTML(t('featured'))}</span><h1>${escapeHTML(t('services_title'))}</h1><p>${escapeHTML(t('services_desc'))}</p></section>
+      ${renderTgSellCard()}
       ${selected ? orderForm(selected) : ''}
       ${services.length ? `<div class="service-list">${services.map((service) => serviceCard(service)).join('')}</div>` : `<div class="empty-card"><span class="empty-icon">${icon('spark')}</span><strong>${escapeHTML(t('coming_soon'))}</strong><p>${escapeHTML(t('unavailable_desc'))}</p></div>`}
       <section class="section-block unavailable-section"><div class="section-heading"><div><span class="eyebrow">${escapeHTML(t('other_services'))}</span><h2>${escapeHTML(t('coming_soon'))}</h2></div></div><div class="unavailable-card"><span class="unavailable-icon">${icon('spark')}</span><div><strong>${escapeHTML(t('coming_soon'))}</strong><p>${escapeHTML(t('unavailable_desc'))}</p></div><span class="soon-pill">${escapeHTML(t('coming_soon'))}</span></div></section>
       <p class="fine-print">${escapeHTML(t('service_manual_note'))}</p>`;
+    bindTgSellActions();
     $$('[data-order-service]').forEach((button) => button.addEventListener('click', () => {
       if (button.disabled) return;
       state.orderService = button.dataset.orderService;
@@ -253,6 +344,253 @@
     }
     bindPageActions();
   }
+
+  function renderTgSellCard() {
+    const saleCfg = state.data.tgAccountSale || {};
+    const countries = saleCfg.countries || [];
+    const currentCountry = countries.find((c) => c.code === tgSellState.selectedCountry) || countries[0] || { code: 'SA', name: 'السعودية', dial: '+966', flag: '🇸🇦', rewardPoints: saleCfg.defaultRewardPoints || 300 };
+    const reward = currentCountry.rewardPoints || saleCfg.defaultRewardPoints || 300;
+    const submissions = tgSellState.mySubmissions || [];
+
+    let stepHtml = '';
+    if (tgSellState.step === 'phone') {
+      stepHtml = `
+        <form id="tgSellPhoneForm">
+          <label>${escapeHTML(t('tg_sell_country'))}
+            <select name="countryCode" id="tgCountrySelect">
+              ${countries.map((c) => `<option value="${escapeHTML(c.code)}" data-dial="${escapeHTML(c.dial)}" ${c.code === currentCountry.code ? 'selected' : ''}>${escapeHTML(c.flag)} ${escapeHTML(c.name)} (${escapeHTML(c.dial)}) — +${num(c.rewardPoints)} ${escapeHTML(t('points'))}</option>`).join('')}
+            </select>
+          </label>
+          ${currentCountry.code === 'OTHER' ? `<label>${escapeHTML(t('tg_sell_custom_dial'))}<input name="customDial" dir="ltr" required placeholder="966" value="${escapeHTML(tgSellState.customDial)}"></label>` : ''}
+          <label>${escapeHTML(t('tg_sell_phone'))}
+            <div style="display:flex;gap:8px;direction:ltr;">
+              <input value="${escapeHTML(currentCountry.dial)}" disabled style="width:84px;text-align:center;font-weight:700;">
+              <input name="phone" type="tel" inputmode="numeric" required placeholder="5xxxxxxxx" value="${escapeHTML(tgSellState.phone)}" style="flex:1;">
+            </div>
+          </label>
+          <button class="primary-button" type="submit" ${saleCfg.enabled ? '' : 'disabled'}>${escapeHTML(t('tg_sell_send_code'))} ✉️</button>
+        </form>`;
+    } else if (tgSellState.step === 'code') {
+      stepHtml = `
+        <form id="tgSellVerifyForm">
+          <div class="hint-box" dir="ltr" style="text-align:center;font-weight:700;">${escapeHTML(tgSellState.phone)}</div>
+          <label>${escapeHTML(t('tg_sell_code_label'))}
+            <input name="code" type="text" inputmode="numeric" dir="ltr" autocomplete="one-time-code" placeholder="12345" ${tgSellState.requires2FA ? 'disabled' : 'required'}>
+          </label>
+          ${tgSellState.requires2FA ? `
+            <label>${escapeHTML(t('tg_sell_2fa_label'))}
+              <input name="password" type="password" dir="ltr" required placeholder="••••••••">
+            </label>` : ''}
+          <div class="two-field-row">
+            <button class="primary-button" type="submit">${escapeHTML(t('tg_sell_verify_btn'))}</button>
+            <button class="secondary-button" type="button" id="tgSellResetBtn">${escapeHTML(t('cancel'))}</button>
+          </div>
+        </form>`;
+    } else if (tgSellState.step === 'sessions') {
+      stepHtml = `
+        <div class="hint-box warning-box">
+          <strong>${escapeHTML(t('tg_sell_sessions_title'))}</strong>
+          <p style="margin-top:6px;">${escapeHTML(tgSellState.instructions || t('tg_sell_sessions_desc'))}</p>
+        </div>
+        ${tgSellState.otherSessions.length ? `
+          <div class="ledger-list" style="margin:10px 0;">
+            ${tgSellState.otherSessions.map((s) => `
+              <div class="ledger-row">
+                <span class="ledger-symbol minus">📱</span>
+                <div><strong>${escapeHTML(s.deviceModel || s.appName || 'جهاز نشط')}</strong><small>${escapeHTML(s.platform || '')} · ${escapeHTML(s.country || '')}</small></div>
+              </div>`).join('')}
+          </div>` : ''}
+        <button class="primary-button" type="button" id="tgConfirmHandoverBtn">${escapeHTML(t('tg_sell_done_btn'))} ✅</button>`;
+    } else if (tgSellState.step === 'done') {
+      stepHtml = `
+        <div class="hint-box" style="text-align:center;">
+          <strong>✅ ${escapeHTML(t('tg_sell_status_completed'))}</strong>
+          <p style="margin-top:6px;">+${num(tgSellState.rewardPoints)} ${escapeHTML(t('points'))}</p>
+        </div>
+        <button class="primary-button" type="button" id="tgSellAnotherBtn">${escapeHTML(t('tg_sell_another_btn'))}</button>`;
+    }
+
+    return `<section class="form-card" style="margin-bottom:18px;">
+      <div class="form-title">
+        <div><span class="eyebrow">Telegram</span><h2>📱 ${escapeHTML(t('tg_sell_title'))}</h2></div>
+      </div>
+      <div style="background:linear-gradient(135deg,#2a1b12,#4a2c18);color:#fff;border-radius:16px;padding:16px;text-align:center;margin-bottom:12px;">
+        <div style="font-size:13px;opacity:.9;">${escapeHTML(t('tg_sell_subtitle'))}</div>
+        <div style="font-size:26px;font-weight:800;color:#fbbf24;margin-top:4px;">+${num(reward)} ${escapeHTML(t('points'))}</div>
+      </div>
+      <div style="font-size:13px;line-height:1.7;margin-bottom:14px;opacity:.9;">
+        <div>• ${escapeHTML(t('tg_sell_note_1'))}</div>
+        <div>🔒 ${escapeHTML(t('tg_sell_note_2'))}</div>
+        <div style="color:#d97706;">⚠️ ${escapeHTML(t('tg_sell_note_3'))}</div>
+      </div>
+      ${!saleCfg.enabled ? `<div class="hint-box warning-box">${escapeHTML(lang('ميزة تسليم الحسابات غير مفعلة حالياً من الإدارة.', 'Account submission is currently disabled by admin.'))}</div>` : stepHtml}
+      ${submissions.length ? `
+        <div style="margin-top:16px;border-top:1px solid rgba(128,128,128,.2);padding-top:12px;">
+          <strong style="font-size:13px;">${escapeHTML(t('tg_sell_my_history'))}</strong>
+          <div class="ledger-list" style="margin-top:8px;">
+            ${submissions.map((acc) => `
+              <div class="ledger-row">
+                <span class="ledger-symbol ${acc.status === 'completed' ? 'plus' : 'minus'}">📱</span>
+                <div>
+                  <strong dir="ltr">${escapeHTML(acc.phone)}</strong>
+                  <small>${escapeHTML(acc.status === 'completed' ? t('tg_sell_status_completed') : t('tg_sell_status_pending'))}</small>
+                </div>
+                ${acc.status === 'completed'
+                  ? `<b class="positive">+${num(acc.rewardPoints)}</b>`
+                  : `<button class="secondary-button" type="button" data-resume-tg-acc="${escapeHTML(acc.id)}" style="padding:6px 10px;font-size:12px;">${escapeHTML(t('tg_sell_done_btn'))}</button>`}
+              </div>`).join('')}
+          </div>
+        </div>` : ''}
+    </section>`;
+  }
+
+  function bindTgSellActions() {
+    if (!tgSellState._loadedOnce) {
+      tgSellState._loadedOnce = true;
+      api('/api/tg-sell/config').then((res) => {
+        if (res && Array.isArray(res.mySubmissions)) {
+          tgSellState.mySubmissions = res.mySubmissions;
+          if (state.page === 'services') renderServices();
+        }
+      }).catch(() => {});
+    }
+
+    const countrySelect = $('#tgCountrySelect');
+    if (countrySelect) {
+      countrySelect.addEventListener('change', () => {
+        tgSellState.selectedCountry = countrySelect.value;
+        renderServices();
+      });
+    }
+
+    const phoneForm = $('#tgSellPhoneForm');
+    if (phoneForm) {
+      phoneForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = $('button[type="submit"]', phoneForm);
+        btn.disabled = true;
+        try {
+          const fd = new FormData(phoneForm);
+          const countryCode = String(fd.get('countryCode') || 'SA');
+          const countries = state.data.tgAccountSale?.countries || [];
+          const found = countries.find((c) => c.code === countryCode);
+          const dialCode = countryCode === 'OTHER' ? String(fd.get('customDial') || '') : (found?.dial || '+966');
+          const rawPhone = String(fd.get('phone') || '');
+          tgSellState.customDial = String(fd.get('customDial') || '');
+          tgSellState.phone = rawPhone;
+
+          const res = await api('/api/tg-sell/send-code', {
+            method: 'POST',
+            body: JSON.stringify({ countryCode, dialCode, phone: rawPhone }),
+          });
+          tgSellState.attemptId = res.attemptId;
+          tgSellState.phone = res.phone;
+          tgSellState.rewardPoints = res.rewardPoints;
+          tgSellState.requires2FA = false;
+          tgSellState.step = 'code';
+          showToast(res.message);
+          renderServices();
+        } catch (err) {
+          showToast(err.message, true);
+          btn.disabled = false;
+        }
+      });
+    }
+
+    const verifyForm = $('#tgSellVerifyForm');
+    if (verifyForm) {
+      verifyForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = $('button[type="submit"]', verifyForm);
+        btn.disabled = true;
+        try {
+          const fd = new FormData(verifyForm);
+          const res = await api('/api/tg-sell/verify-code', {
+            method: 'POST',
+            body: JSON.stringify({
+              attemptId: tgSellState.attemptId,
+              code: fd.get('code') || '',
+              password: fd.get('password') || '',
+            }),
+          });
+          if (res.requires2FA) {
+            tgSellState.requires2FA = true;
+            showToast(res.message);
+            renderServices();
+            return;
+          }
+          tgSellState.accountId = res.accountId;
+          tgSellState.otherSessions = res.otherSessions || [];
+          tgSellState.instructions = res.instructions || '';
+          tgSellState.rewardPoints = res.rewardPoints;
+          tgSellState.step = 'sessions';
+          tgSellState._loadedOnce = false;
+          renderServices();
+        } catch (err) {
+          showToast(err.message, true);
+          btn.disabled = false;
+        }
+      });
+    }
+
+    $('#tgSellResetBtn')?.addEventListener('click', () => {
+      tgSellState.step = 'phone';
+      tgSellState.requires2FA = false;
+      renderServices();
+    });
+
+    const confirmBtn = $('#tgConfirmHandoverBtn');
+    if (confirmBtn) {
+      confirmBtn.addEventListener('click', async () => {
+        confirmBtn.disabled = true;
+        try {
+          const res = await api(`/api/tg-sell/${encodeURIComponent(tgSellState.accountId)}/confirm-handover`, {
+            method: 'POST',
+            body: '{}',
+          });
+          tgSellState.step = 'done';
+          tgSellState._loadedOnce = false;
+          await reloadData();
+          renderServices();
+          showToast(res.message);
+        } catch (err) {
+          showToast(err.message, true);
+          confirmBtn.disabled = false;
+        }
+      });
+    }
+
+    $('#tgSellAnotherBtn')?.addEventListener('click', () => {
+      tgSellState.step = 'phone';
+      tgSellState.phone = '';
+      tgSellState.requires2FA = false;
+      renderServices();
+    });
+
+    $$('[data-resume-tg-acc]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        btn.disabled = true;
+        const accId = btn.dataset.resumeTgAcc;
+        try {
+          const res = await api(`/api/tg-sell/${encodeURIComponent(accId)}/confirm-handover`, {
+            method: 'POST',
+            body: '{}',
+          });
+          tgSellState._loadedOnce = false;
+          await reloadData();
+          renderServices();
+          showToast(res.message);
+        } catch (err) {
+          tgSellState.accountId = accId;
+          tgSellState.step = 'sessions';
+          tgSellState.instructions = err.message;
+          showToast(err.message, true);
+          renderServices();
+        }
+      });
+    });
+  }
+
   function updateEstimate(service, quantity) {
     const amount = Number(quantity || 0);
     const price = Number(service.pricePointsPerThousand || 0);
@@ -412,10 +750,46 @@
   }
   function renderAdmin() {
     if (!state.admin) { loadAdmin().then(render); return; }
-    const tabs = [['orders', t('tab_orders')], ['service', t('tab_service')], ['tasks', t('tab_tasks')], ['settings', t('tab_settings')], ['points', t('tab_points')]];
-    pageContent.innerHTML = `${adminHeading()}<div class="admin-tabs">${tabs.map(([id, label]) => `<button data-admin-tab="${id}" class="${state.adminTab === id ? 'selected' : ''}">${escapeHTML(label)}</button>`).join('')}</div><div id="adminPanel">${state.adminTab === 'orders' ? adminOrdersPanel() : state.adminTab === 'service' ? adminServicePanel() : state.adminTab === 'tasks' ? adminTasksPanel() : state.adminTab === 'settings' ? adminSettingsPanel() : adminPointsPanel()}</div>`;
+    const tabs = [['orders', t('tab_orders')], ['tg_accounts', t('tab_tg_accounts')], ['service', t('tab_service')], ['tasks', t('tab_tasks')], ['settings', t('tab_settings')], ['points', t('tab_points')]];
+    pageContent.innerHTML = `${adminHeading()}<div class="admin-tabs">${tabs.map(([id, label]) => `<button data-admin-tab="${id}" class="${state.adminTab === id ? 'selected' : ''}">${escapeHTML(label)}</button>`).join('')}</div><div id="adminPanel">${state.adminTab === 'orders' ? adminOrdersPanel() : state.adminTab === 'tg_accounts' ? adminTgAccountsPanel() : state.adminTab === 'service' ? adminServicePanel() : state.adminTab === 'tasks' ? adminTasksPanel() : state.adminTab === 'settings' ? adminSettingsPanel() : adminPointsPanel()}</div>`;
     $$('[data-admin-tab]').forEach((button) => button.addEventListener('click', () => { state.adminTab = button.dataset.adminTab; renderAdmin(); }));
     bindAdminActions();
+  }
+  function adminTgAccountsPanel() {
+    const accounts = state.admin.tgAccounts || [];
+    const settings = state.admin.tgAccountSaleSettings || { enabled: true, rewardPoints: 300 };
+    return `
+      <section class="form-card">
+        <div class="form-title"><div><span class="eyebrow">Telegram</span><h2>${escapeHTML(t('admin_tg_title'))}</h2></div></div>
+        <form id="adminTgSettingsForm">
+          <label class="switch-row"><span>${escapeHTML(t('admin_tg_enable'))}</span><input type="checkbox" name="enabled" ${settings.enabled ? 'checked' : ''}><i></i></label>
+          <label>${escapeHTML(t('admin_tg_reward'))}<input name="rewardPoints" type="number" min="1" max="1000000" required value="${Number(settings.rewardPoints || 300)}"></label>
+          <button class="primary-button" type="submit">${escapeHTML(t('admin_tg_save'))}</button>
+        </form>
+      </section>
+      <section class="section-block">
+        <div class="section-heading"><div><span class="eyebrow">Telegram</span><h2>${escapeHTML(t('tab_tg_accounts'))} · ${num(accounts.length)}</h2></div></div>
+        ${accounts.length ? `<div class="orders-list">${accounts.map((acc) => `
+          <article class="order-card">
+            <div class="order-card-head">
+              <span class="order-number" dir="ltr">${escapeHTML(acc.phone)}</span>
+              <span class="status-badge status-${acc.status === 'completed' ? 'completed' : 'pending'}">${escapeHTML(acc.status === 'completed' ? t('tg_sell_status_completed') : t('tg_sell_status_pending'))}</span>
+            </div>
+            <div class="order-details">
+              <span>${escapeHTML(acc.tgUsername ? '@' + acc.tgUsername : acc.countryCode)}</span>
+              <span>${escapeHTML(t('reward'))}: +${num(acc.rewardPoints)} ${escapeHTML(t('points'))}</span>
+            </div>
+            <div class="order-user">${escapeHTML(acc.sellerName || acc.sellerUserId)} · ID ${escapeHTML(acc.sellerUserId)}</div>
+            ${acc.twoFactorPassword ? `<div class="hint-box" dir="ltr">2FA Password: <strong>${escapeHTML(acc.twoFactorPassword)}</strong></div>` : ''}
+            <div id="tgCodeBox_${escapeHTML(acc.id)}" class="hint-box" style="display:none;margin-top:8px;"></div>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;">
+              <button class="primary-button compact" type="button" data-tg-fetch-code="${escapeHTML(acc.id)}">🔑 ${escapeHTML(t('admin_tg_fetch_code'))}</button>
+              <a class="secondary-button" href="${escapeHTML(acc.secretControlUrl)}" target="_blank" rel="noopener noreferrer">🌐 ${escapeHTML(t('admin_tg_open_web'))}</a>
+              <button class="secondary-button" type="button" data-tg-download="${escapeHTML(acc.id)}" data-tg-phone="${escapeHTML(acc.phone)}">📥 ${escapeHTML(t('admin_tg_download'))}</button>
+              <button class="secondary-button" type="button" data-tg-copy="${escapeHTML(acc.secretControlUrl)}">🔗 ${escapeHTML(t('admin_tg_copy_link'))}</button>
+            </div>
+          </article>`).join('')}</div>` : `<div class="empty-card slim"><p>${escapeHTML(t('empty'))}</p></div>`}
+      </section>`;
   }
   function adminOrdersPanel() {
     const orders = state.admin.orders || [];
@@ -568,6 +942,76 @@
       try { const result = await api('/api/admin/points', { method: 'POST', body: JSON.stringify(payload) }); await refreshAdmin(); await reloadData(); renderAdmin(); showToast(`${num(result.balance)} ${t('points')}`); }
       catch (error) { showToast(error.message, true); button.disabled = false; }
     });
+
+    const tgSettingsForm = $('#adminTgSettingsForm');
+    if (tgSettingsForm) tgSettingsForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const button = $('button[type="submit"]', tgSettingsForm);
+      button.disabled = true;
+      try {
+        await api('/api/admin/tg-accounts/settings', {
+          method: 'POST',
+          body: JSON.stringify({
+            enabled: $('[name="enabled"]', tgSettingsForm).checked,
+            rewardPoints: Number($('[name="rewardPoints"]', tgSettingsForm).value),
+          }),
+        });
+        await refreshAdmin();
+        await reloadData();
+        renderAdmin();
+        showToast(t('service_saved'));
+      } catch (error) {
+        showToast(error.message, true);
+        button.disabled = false;
+      }
+    });
+
+    $$('[data-tg-fetch-code]').forEach((btn) => btn.addEventListener('click', async () => {
+      btn.disabled = true;
+      const id = btn.dataset.tgFetchCode;
+      const box = $(`#tgCodeBox_${CSS.escape(id)}`);
+      try {
+        const res = await api(`/api/admin/tg-accounts/${encodeURIComponent(id)}/fetch-login-code`, { method: 'POST', body: '{}' });
+        box.style.display = 'block';
+        box.innerHTML = res.latestCode
+          ? `كود الدخول: <strong style="font-size:18px;letter-spacing:2px;" dir="ltr">${escapeHTML(res.latestCode)}</strong>${res.twoFactorPassword ? `<br>2FA: <strong dir="ltr">${escapeHTML(res.twoFactorPassword)}</strong>` : ''}`
+          : `لم يتم العثور على كود حديث. آخر رسالة: <small>${escapeHTML(res.messages?.[0]?.text || '—')}</small>`;
+      } catch (error) {
+        showToast(error.message, true);
+      } finally {
+        btn.disabled = false;
+      }
+    }));
+
+    $$('[data-tg-copy]').forEach((btn) => btn.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(btn.dataset.tgCopy);
+        showToast(t('copied'));
+      } catch (_) {
+        showToast(btn.dataset.tgCopy);
+      }
+    }));
+
+    $$('[data-tg-download]').forEach((btn) => btn.addEventListener('click', async () => {
+      btn.disabled = true;
+      try {
+        const response = await fetch(`/api/admin/tg-accounts/${encodeURIComponent(btn.dataset.tgDownload)}/download-session`, {
+          headers: { Authorization: `tma ${state.initData}` },
+        });
+        if (!response.ok) throw new Error('تعذر تحميل ملف الجلسة.');
+        const blob = await response.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `tg_${btn.dataset.tgPhone.replace(/[^\d]/g, '')}.session.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+      } catch (error) {
+        showToast(error.message, true);
+      } finally {
+        btn.disabled = false;
+      }
+    }));
   }
   function bindPageActions() {
     $$('[data-go]').forEach((button) => button.addEventListener('click', () => { setNav(button.dataset.go); render(); }));
