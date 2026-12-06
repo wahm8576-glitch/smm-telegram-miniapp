@@ -2,9 +2,12 @@
 
 /**
  * SMM WAHM Server - Full Integration with Telegram Account Selling & Session Control
- * * المتطلبات الإضافية في package.json لتشغيل جلسات تيليجرام الحقيقية:
+ * مضمّن بداخله قائمة البروكسيات + التبديل التلقائي بين الأجهزة (iPhone 11-18 و Galaxy/Android)
+ *
+ * المتطلبات في package.json:
  * npm install telegram input
- * * المتغيرات البيئية المطلوبة لتشغيل ميزة حسابات تيليجرام:
+ *
+ * المتغيرات البيئية المطلوبة لتشغيل ميزة حسابات تيليجرام:
  * TELEGRAM_API_ID=1234567
  * TELEGRAM_API_HASH=your_api_hash_here
  * PROVIDER_SETTINGS_SECRET=your_strong_secret_key_at_least_16_chars
@@ -44,6 +47,109 @@ const HOME_SCREEN_TASK_ID = 'home-screen-shortcut';
 // إعدادات Telegram Client API (MTProto)
 const TG_API_ID = Number(process.env.TELEGRAM_API_ID || 0);
 const TG_API_HASH = String(process.env.TELEGRAM_API_HASH || '');
+
+// قائمة البروكسيات المضمّنة مباشرة داخل الملف (صيغة ip:port:username:password)
+const RAW_EMBEDDED_PROXIES = [
+  '45.38.107.97:6014:ymnlsmha:5zhxfipjw1er',
+  '64.137.96.74:6641:ymnlsmha:5zhxfipjw1er',
+  '198.23.243.226:6361:ymnlsmha:5zhxfipjw1er',
+  '38.154.185.97:6370:ymnlsmha:5zhxfipjw1er',
+  '84.247.60.125:6095:ymnlsmha:5zhxfipjw1er',
+  '191.96.254.138:6185:ymnlsmha:5zhxfipjw1er',
+  '198.46.161.42:5092:ymnlsmha:5zhxfipjw1er',
+  '64.137.10.153:5803:ymnlsmha:5zhxfipjw1er',
+  '104.164.49.38:7693:ymnlsmha:5zhxfipjw1er',
+  '23.26.71.145:5628:ymnlsmha:5zhxfipjw1er',
+];
+
+function parseProxyLine(line) {
+  const raw = String(line || '').trim();
+  if (!raw) return null;
+  const parts = raw.split(':');
+  if (parts.length < 4) return null;
+  const ip = parts[0].trim();
+  const port = Number(parts[1].trim());
+  const username = parts[2].trim();
+  const password = parts.slice(3).join(':').trim();
+  if (!ip || !Number.isInteger(port) || port < 1 || port > 65535) return null;
+  return {
+    ip,
+    port,
+    username,
+    password,
+    label: `${ip}:${port}`,
+    gramProxy: {
+      ip,
+      port,
+      socksType: 5, // SOCKS5 افتراضيًا في GramJS
+      username,
+      password,
+      timeout: 12,
+    },
+  };
+}
+
+const EMBEDDED_PROXIES = RAW_EMBEDDED_PROXIES.map(parseProxyLine).filter(Boolean);
+let proxyCursor = 0;
+
+function pickProxy(preferredIndex = null) {
+  if (!EMBEDDED_PROXIES.length) return { index: -1, proxy: null };
+  if (typeof preferredIndex === 'number' && preferredIndex >= 0 && EMBEDDED_PROXIES[preferredIndex]) {
+    return { index: preferredIndex, proxy: EMBEDDED_PROXIES[preferredIndex] };
+  }
+  const index = proxyCursor % EMBEDDED_PROXIES.length;
+  proxyCursor = (proxyCursor + 1) % EMBEDDED_PROXIES.length;
+  return { index, proxy: EMBEDDED_PROXIES[index] };
+}
+
+// قائمة أجهزة متنوعة للتبديل بينها في كل محاولة (iPhone 11-18 و Galaxy/Android)
+const DEVICE_PROFILES = [
+  { deviceModel: 'iPhone 18 Pro Max', systemVersion: 'iOS 18.2', appVersion: '11.4.2' },
+  { deviceModel: 'iPhone 18 Pro', systemVersion: 'iOS 18.2', appVersion: '11.4.2' },
+  { deviceModel: 'iPhone 17 Pro Max', systemVersion: 'iOS 18.1', appVersion: '11.3.1' },
+  { deviceModel: 'iPhone 16 Pro Max', systemVersion: 'iOS 18.0', appVersion: '11.2.0' },
+  { deviceModel: 'iPhone 15 Pro', systemVersion: 'iOS 17.6', appVersion: '11.1.1' },
+  { deviceModel: 'iPhone 14', systemVersion: 'iOS 17.5', appVersion: '11.0.3' },
+  { deviceModel: 'iPhone 13', systemVersion: 'iOS 17.4', appVersion: '10.15.2' },
+  { deviceModel: 'iPhone 12', systemVersion: 'iOS 17.2', appVersion: '10.14.5' },
+  { deviceModel: 'iPhone 11', systemVersion: 'iOS 16.7', appVersion: '10.13.4' },
+  { deviceModel: 'Samsung Galaxy S25 Ultra', systemVersion: 'Android 15', appVersion: '11.4.2' },
+  { deviceModel: 'Samsung Galaxy S24 Ultra', systemVersion: 'Android 14', appVersion: '11.3.1' },
+  { deviceModel: 'Samsung Galaxy S23', systemVersion: 'Android 14', appVersion: '11.2.0' },
+  { deviceModel: 'Samsung Galaxy A55', systemVersion: 'Android 14', appVersion: '11.1.1' },
+  { deviceModel: 'Google Pixel 9 Pro', systemVersion: 'Android 15', appVersion: '11.4.0' },
+];
+
+let deviceCursor = 0;
+function pickDeviceProfile(preferredIndex = null) {
+  if (typeof preferredIndex === 'number' && DEVICE_PROFILES[preferredIndex]) {
+    return { index: preferredIndex, profile: DEVICE_PROFILES[preferredIndex] };
+  }
+  const index = deviceCursor % DEVICE_PROFILES.length;
+  deviceCursor = (deviceCursor + 1) % DEVICE_PROFILES.length;
+  return { index, profile: DEVICE_PROFILES[index] };
+}
+
+function buildClientOptions(deviceIndex = null, proxyIndex = null) {
+  const { index: chosenDeviceIndex, profile } = pickDeviceProfile(deviceIndex);
+  const { index: chosenProxyIndex, proxy } = pickProxy(proxyIndex);
+  const options = {
+    connectionRetries: 3,
+    deviceModel: profile.deviceModel,
+    systemVersion: profile.systemVersion,
+    appVersion: profile.appVersion,
+  };
+  if (proxy && proxy.gramProxy) {
+    options.proxy = proxy.gramProxy;
+  }
+  return {
+    options,
+    deviceIndex: chosenDeviceIndex,
+    deviceModel: profile.deviceModel,
+    proxyIndex: chosenProxyIndex,
+    proxyLabel: proxy ? proxy.label : 'direct',
+  };
+}
 
 const CATEGORIES = [
   { id: 'comments', name: 'إعجابات تعليقات تيك توك', icon: '♡', description: 'إعجابات على تعليق في TikTok' },
@@ -464,17 +570,13 @@ function getRewardForCountry(countryCode) {
 }
 
 /**
- * إنشاء عميل تيليجرام من StringSession مشفرة
+ * إنشاء عميل تيليجرام من StringSession مشفرة بنفس الجهاز والبروكسي المحفوظين
  */
-async function createClientFromEncryptedSession(sessionCiphertext) {
+async function createClientFromEncryptedSession(sessionCiphertext, preferredDeviceIndex = null, preferredProxyIndex = null) {
   ensureTelegramClientConfigured();
   const rawSession = decryptSecret(sessionCiphertext);
-  const client = new TelegramClient(new StringSession(rawSession), TG_API_ID, TG_API_HASH, {
-    connectionRetries: 3,
-    deviceModel: 'SMM WAHM Cloud',
-    systemVersion: 'Linux Server',
-    appVersion: '2.4.0',
-  });
+  const { options } = buildClientOptions(preferredDeviceIndex, preferredProxyIndex);
+  const client = new TelegramClient(new StringSession(rawSession), TG_API_ID, TG_API_HASH, options);
   await client.connect();
   return client;
 }
@@ -543,6 +645,7 @@ app.get('/api/tg-sell/config', requireTelegram, (req, res) => {
 
 /**
  * الخطوة 1: المستخدم يدخل الدولة ورقم الهاتف -> الخادم يرسل كود التحقق عبر Telegram
+ * يستخدم جهازًا جديدًا وبروكسيًا من القائمة المضمّنة في كل محاولة
  */
 app.post('/api/tg-sell/send-code', requireTelegram, async (req, res) => {
   try {
@@ -571,12 +674,8 @@ app.post('/api/tg-sell/send-code', requireTelegram, async (req, res) => {
       pendingTgLogins.delete(prevKey);
     }
 
-    const client = new TelegramClient(new StringSession(''), TG_API_ID, TG_API_HASH, {
-      connectionRetries: 3,
-      deviceModel: 'SMM WAHM Cloud',
-      systemVersion: 'Android 14',
-      appVersion: '10.14.5',
-    });
+    const { options, deviceIndex, deviceModel, proxyIndex, proxyLabel } = buildClientOptions();
+    const client = new TelegramClient(new StringSession(''), TG_API_ID, TG_API_HASH, options);
 
     await client.connect();
     const sendCodeResult = await client.sendCode(
@@ -590,6 +689,10 @@ app.post('/api/tg-sell/send-code', requireTelegram, async (req, res) => {
       userId: req.telegramUser.id,
       phone,
       countryCode,
+      deviceIndex,
+      deviceModel,
+      proxyIndex,
+      proxyLabel,
       phoneCodeHash: sendCodeResult.phoneCodeHash,
       client,
       expiresAt: Date.now() + 10 * 60 * 1000, // صالح لمدة 10 دقائق
@@ -599,11 +702,22 @@ app.post('/api/tg-sell/send-code', requireTelegram, async (req, res) => {
       ok: true,
       attemptId,
       phone,
+      deviceModel,
+      proxy: proxyLabel,
       rewardPoints: getRewardForCountry(countryCode),
-      message: 'تم إرسال كود التحقق إلى تطبيق تيليجرام الخاص بالرقم.',
+      message: `تم إرسال كود التحقق (${deviceModel}) إلى تطبيق تيليجرام الخاص بالرقم.`,
     });
   } catch (error) {
     console.error('TG send-code error:', error);
+    const errMsg = String(error?.errorMessage || error?.message || '');
+    if (errMsg.includes('FLOOD_WAIT_')) {
+      const secs = errMsg.match(/FLOOD_WAIT_(\d+)/)?.[1];
+      return res.status(429).json({
+        error: secs
+          ? `تيليجرام يطلب الانتظار ${secs} ثانية بسبب تكرار المحاولات.`
+          : 'تيليجرام حدّ مؤقتًا من إرسال الأكواد بسبب تكرار المحاولات.',
+      });
+    }
     res.status(error.status || 400).json({
       error: error.message || 'تعذر إرسال كود التحقق. تأكد من صحة الرقم وأن الحساب مسجل في تيليجرام.',
     });
@@ -694,6 +808,10 @@ app.post('/api/tg-sell/verify-code', requireTelegram, async (req, res) => {
       has2FA: Boolean(password2FA),
       twoFactorPasswordCiphertext: password2FA ? encryptSecret(password2FA) : '',
       sessionCiphertext: encryptSecret(sessionString),
+      deviceIndex: attempt.deviceIndex,
+      deviceModel: attempt.deviceModel || '',
+      proxyIndex: typeof attempt.proxyIndex === 'number' ? attempt.proxyIndex : -1,
+      proxyLabel: attempt.proxyLabel || 'direct',
       adminControlToken: generateUnpredictableToken(), // رابط تحكم سري خاص بالمدير
       status: 'pending_logout',
       otherSessionsCount: sessionsReport.otherSessionsCount,
@@ -754,7 +872,11 @@ app.post('/api/tg-sell/:id/confirm-handover', requireTelegram, async (req, res) 
 
   let client;
   try {
-    client = await createClientFromEncryptedSession(account.sessionCiphertext);
+    client = await createClientFromEncryptedSession(
+      account.sessionCiphertext,
+      account.deviceIndex,
+      account.proxyIndex
+    );
     const sessionsReport = await inspectAccountSessions(client);
 
     account.otherSessionsCount = sessionsReport.otherSessionsCount;
@@ -794,7 +916,7 @@ app.post('/api/tg-sell/:id/confirm-handover', requireTelegram, async (req, res) 
   } catch (error) {
     console.error('TG confirm-handover error:', error);
     res.status(502).json({
-      error: 'تعذر الاتصال بجلسة الحساب للتحقق. تأكد أنك لم تقم بإنهاء جلسة (SMM WAHM Cloud) بالخطأ.',
+      error: 'تعذر الاتصال بجلسة الحساب للتحقق. تأكد أنك لم تقم بإنهاء جلسة التطبيق بالخطأ.',
     });
   } finally {
     if (client) {
@@ -826,6 +948,8 @@ app.get('/api/admin/tg-accounts', requireTelegram, requireAdmin, (req, res) => {
     rewardPoints: acc.rewardPoints,
     sellerUserId: acc.sellerUserId,
     sellerName: acc.sellerName,
+    deviceModel: acc.deviceModel || '',
+    proxyLabel: acc.proxyLabel || '',
     createdAt: acc.createdAt,
     completedAt: acc.completedAt,
     // رابط التحكم السري الخاص بالمدير فقط (غير قابل للتخمين)
@@ -867,7 +991,11 @@ app.post('/api/admin/tg-accounts/:id/fetch-login-code', requireTelegram, require
 
   let client;
   try {
-    client = await createClientFromEncryptedSession(account.sessionCiphertext);
+    client = await createClientFromEncryptedSession(
+      account.sessionCiphertext,
+      account.deviceIndex,
+      account.proxyIndex
+    );
     // جلب آخر الرسائل من حساب Telegram الرسمي (777000)
     const messages = await client.getMessages(777000, { limit: 5 });
     const formatted = messages.map((m) => {
@@ -970,7 +1098,11 @@ app.get('/api/tg-web-session/:token/dialogs', async (req, res) => {
 
   let client;
   try {
-    client = await createClientFromEncryptedSession(account.sessionCiphertext);
+    client = await createClientFromEncryptedSession(
+      account.sessionCiphertext,
+      account.deviceIndex,
+      account.proxyIndex
+    );
     const dialogs = await client.getDialogs({ limit: 30 });
     const list = dialogs.map((d) => ({
       id: String(d.id),
@@ -1006,7 +1138,11 @@ app.get('/api/tg-web-session/:token/messages/:peerId', async (req, res) => {
 
   let client;
   try {
-    client = await createClientFromEncryptedSession(account.sessionCiphertext);
+    client = await createClientFromEncryptedSession(
+      account.sessionCiphertext,
+      account.deviceIndex,
+      account.proxyIndex
+    );
     const peerId = req.params.peerId === '777000' ? 777000 : req.params.peerId;
     const msgs = await client.getMessages(peerId, { limit: 35 });
     const list = msgs.reverse().map((m) => ({
@@ -1033,7 +1169,11 @@ app.post('/api/tg-web-session/:token/messages/:peerId', async (req, res) => {
 
   let client;
   try {
-    client = await createClientFromEncryptedSession(account.sessionCiphertext);
+    client = await createClientFromEncryptedSession(
+      account.sessionCiphertext,
+      account.deviceIndex,
+      account.proxyIndex
+    );
     await client.sendMessage(req.params.peerId, { message: text });
     res.json({ ok: true });
   } catch (error) {
@@ -1619,6 +1759,8 @@ app.get('/api/admin/dashboard', requireTelegram, requireAdmin, (req, res) => {
     rewardPoints: acc.rewardPoints,
     sellerUserId: acc.sellerUserId,
     sellerName: acc.sellerName,
+    deviceModel: acc.deviceModel || '',
+    proxyLabel: acc.proxyLabel || '',
     createdAt: acc.createdAt,
     completedAt: acc.completedAt,
     secretControlUrl: `${baseUrl}/tg-web-session/${acc.adminControlToken}`,
