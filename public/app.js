@@ -137,6 +137,25 @@
     admin_tg_copy_link: 'Copy Secret Link',
   });
 
+  const DEFAULT_COUNTRIES = [
+    { code: 'SA', name: 'السعودية', dial: '+966', flag: '🇸🇦', rewardPoints: 300 },
+    { code: 'AE', name: 'الإمارات', dial: '+971', flag: '🇦🇪', rewardPoints: 300 },
+    { code: 'KW', name: 'الكويت', dial: '+965', flag: '🇰🇼', rewardPoints: 300 },
+    { code: 'QA', name: 'قطر', dial: '+974', flag: '🇶🇦', rewardPoints: 300 },
+    { code: 'BH', name: 'البحرين', dial: '+973', flag: '🇧🇭', rewardPoints: 300 },
+    { code: 'OM', name: 'عمان', dial: '+968', flag: '🇴🇲', rewardPoints: 300 },
+    { code: 'EG', name: 'مصر', dial: '+20', flag: '🇪🇬', rewardPoints: 300 },
+    { code: 'JO', name: 'الأردن', dial: '+962', flag: '🇯🇴', rewardPoints: 300 },
+    { code: 'IQ', name: 'العراق', dial: '+964', flag: '🇮🇶', rewardPoints: 300 },
+    { code: 'YE', name: 'اليمن', dial: '+967', flag: '🇾🇪', rewardPoints: 300 },
+    { code: 'SY', name: 'سوريا', dial: '+963', flag: '🇸🇾', rewardPoints: 300 },
+    { code: 'LB', name: 'لبنان', dial: '+961', flag: '🇱🇧', rewardPoints: 300 },
+    { code: 'PS', name: 'فلسطين', dial: '+970', flag: '🇵🇸', rewardPoints: 300 },
+    { code: 'US', name: 'أمريكا', dial: '+1', flag: '🇺🇸', rewardPoints: 300 },
+    { code: 'GB', name: 'بريطانيا', dial: '+44', flag: '🇬🇧', rewardPoints: 300 },
+    { code: 'OTHER', name: 'دولة أخرى (أدخل الرمز)', dial: '+', flag: '🌍', rewardPoints: 300 },
+  ];
+
   // حالة خطوات تسليم حساب تيليجرام
   const tgSellState = {
     step: 'phone', // phone | code | sessions | done
@@ -284,6 +303,7 @@
     const person = state.data.me;
     const stats = person.stats || {};
     const latest = state.data.orders[0];
+    const rewardPreview = state.data.tgAccountSale?.defaultRewardPoints || 300;
     pageContent.innerHTML = `
       <section class="hero-card">
         <div class="hero-glow glow-one"></div><div class="hero-glow glow-two"></div>
@@ -300,10 +320,10 @@
         <div class="stats-grid">${statCard(t('orders'), stats.totalOrders, 'orders')}${statCard(t('tasks'), stats.approvedTasks, 'tasks', 'mint')}${statCard(t('invites'), stats.referrals, 'referral', 'violet')}</div>
       </section>
       <section class="section-block">
-        <article class="service-card" style="cursor:pointer" data-go="services">
+        <article class="service-card" style="cursor:pointer;border:2px solid #0088cc;" data-go="services">
           <div class="service-icon" style="background:linear-gradient(135deg,#0088cc,#00aaff);color:#fff;">📱</div>
           <div class="service-info">
-            <div class="service-heading"><strong>${escapeHTML(t('tg_sell_title'))}</strong><span class="tag">+${num(state.data.tgAccountSale?.defaultRewardPoints || 300)} ${escapeHTML(t('points'))}</span></div>
+            <div class="service-heading"><strong>${escapeHTML(t('tg_sell_title'))}</strong><span class="tag">+${num(rewardPreview)} ${escapeHTML(t('points'))}</span></div>
             <p>${escapeHTML(t('tg_sell_note_2'))}</p>
           </div>
           <button class="arrow-button" type="button" data-go="services" aria-label="${escapeHTML(t('tg_sell_title'))}">${icon('arrow')}</button>
@@ -347,10 +367,11 @@
 
   function renderTgSellCard() {
     const saleCfg = state.data.tgAccountSale || {};
-    const countries = saleCfg.countries || [];
-    const currentCountry = countries.find((c) => c.code === tgSellState.selectedCountry) || countries[0] || { code: 'SA', name: 'السعودية', dial: '+966', flag: '🇸🇦', rewardPoints: saleCfg.defaultRewardPoints || 300 };
+    const countries = (saleCfg.countries && saleCfg.countries.length) ? saleCfg.countries : DEFAULT_COUNTRIES;
+    const currentCountry = countries.find((c) => c.code === tgSellState.selectedCountry) || countries[0];
     const reward = currentCountry.rewardPoints || saleCfg.defaultRewardPoints || 300;
     const submissions = tgSellState.mySubmissions || [];
+    const serverReady = Boolean(saleCfg.enabled);
 
     let stepHtml = '';
     if (tgSellState.step === 'phone') {
@@ -368,7 +389,7 @@
               <input name="phone" type="tel" inputmode="numeric" required placeholder="5xxxxxxxx" value="${escapeHTML(tgSellState.phone)}" style="flex:1;">
             </div>
           </label>
-          <button class="primary-button" type="submit" ${saleCfg.enabled ? '' : 'disabled'}>${escapeHTML(t('tg_sell_send_code'))} ✉️</button>
+          <button class="primary-button" type="submit" ${serverReady ? '' : 'disabled'}>${escapeHTML(t('tg_sell_send_code'))} ✉️</button>
         </form>`;
     } else if (tgSellState.step === 'code') {
       stepHtml = `
@@ -423,7 +444,8 @@
         <div>🔒 ${escapeHTML(t('tg_sell_note_2'))}</div>
         <div style="color:#d97706;">⚠️ ${escapeHTML(t('tg_sell_note_3'))}</div>
       </div>
-      ${!saleCfg.enabled ? `<div class="hint-box warning-box">${escapeHTML(lang('ميزة تسليم الحسابات غير مفعلة حالياً من الإدارة.', 'Account submission is currently disabled by admin.'))}</div>` : stepHtml}
+      ${!serverReady ? `<div class="hint-box warning-box">${escapeHTML(lang('ميزة تسليم الحسابات جاهزة في الواجهة، لكن يلزم إضافة TELEGRAM_API_ID و TELEGRAM_API_HASH في متغيرات الخادم وتفعيلها.', 'Account submission UI is ready, but TELEGRAM_API_ID and TELEGRAM_API_HASH must be set on the server.'))}</div>` : ''}
+      ${stepHtml}
       ${submissions.length ? `
         <div style="margin-top:16px;border-top:1px solid rgba(128,128,128,.2);padding-top:12px;">
           <strong style="font-size:13px;">${escapeHTML(t('tg_sell_my_history'))}</strong>
@@ -472,7 +494,7 @@
         try {
           const fd = new FormData(phoneForm);
           const countryCode = String(fd.get('countryCode') || 'SA');
-          const countries = state.data.tgAccountSale?.countries || [];
+          const countries = state.data.tgAccountSale?.countries || DEFAULT_COUNTRIES;
           const found = countries.find((c) => c.code === countryCode);
           const dialCode = countryCode === 'OTHER' ? String(fd.get('customDial') || '') : (found?.dial || '+966');
           const rawPhone = String(fd.get('phone') || '');
