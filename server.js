@@ -152,7 +152,7 @@ function buildClientOptions(deviceIndex = null, proxyIndex = null) {
 }
 
 const CATEGORIES = [
-  { id: 'comments', name: 'إعجابات تعليقات تيك توك', icon: '♡', description: 'إعجابات على تعليق في TikTok' },
+  { id: 'comments', name: 'إعجابات تعليقات تيليجرام', icon: '♡', description: 'إعجابات على تعليق في Telegram' },
 ];
 
 // قائمة شاملة لدول العالم لدعم تسليم الأرقام من أي دولة
@@ -329,7 +329,7 @@ function ensureFeaturedService() {
   if (!featured) {
     featured = {
       id: FEATURED_SERVICE_ID,
-      name: 'إعجابات على تعليقات تيك توك',
+      name: 'إعجابات على تعليقات تيليجرام',
       category: 'comments',
       description: 'أرسل رابط التعليق المطلوب. يُراجع الطلب قبل التنفيذ.',
       providerServiceId: '',
@@ -1399,7 +1399,7 @@ function normalizeTikTokCookies(value) {
   }
   const unique = new Map(cookies);
   const hasSession = unique.has('sessionid') || unique.has('sessionid_ss') || unique.has('sessionid_v2');
-  if (!hasSession) throw new Error('لم أجد Cookie جلسة TikTok مثل sessionid أو sessionid_ss ضمن البيانات.');
+  if (!hasSession) throw new Error('لم أجد Cookie جلسة تيليجرام مثل sessionid أو sessionid_ss ضمن البيانات.');
   if (unique.size > 100) throw new Error('ملف Cookies يحتوي على عدد أكبر من المتغيرات المسموح.');
   return [...unique].map(([name, cookieValue]) => `${name}=${cookieValue}`).join('; ');
 }
@@ -1425,12 +1425,12 @@ async function testTikTokSession(cookieHeader) {
     signal: AbortSignal.timeout(12000),
   });
   const payload = await response.json().catch(() => null);
-  if (!response.ok || !payload || (payload.status_code !== undefined && Number(payload.status_code) !== 0)) throw new Error('تعذر تأكيد جلسة TikTok من الخدمة.');
+  if (!response.ok || !payload || (payload.status_code !== undefined && Number(payload.status_code) !== 0)) throw new Error('تعذر تأكيد جلسة تيليجرام من الخدمة.');
   const data = payload.data || payload;
   const account = data.user || data.user_info || data.account || data;
   const username = cleanText(account.unique_id || account.uniqueId || account.username || account.screen_name || '', 64).replace(/^@/, '');
   const userId = cleanText(account.user_id || account.userId || account.uid || '', 64);
-  if (!username && !userId) throw new Error('وصل رد TikTok لكن لم أستطع تأكيد هوية الحساب.');
+  if (!username && !userId) throw new Error('وصل رد تيليجرام لكن لم أستطع تأكيد هوية الحساب.');
   return { username };
 }
 function providerSettingsForAdmin() {
@@ -1858,7 +1858,7 @@ app.post('/api/admin/tiktok-session', requireTelegram, requireAdmin, (req, res) 
 
 app.post('/api/admin/tiktok-session/test', requireTelegram, requireAdmin, async (_req, res) => {
   const settings = store.settings.tiktok || {};
-  if (!settings.cookieCiphertext) return res.status(409).json({ error: 'أضف Cookies حساب TikTok أولًا.' });
+  if (!settings.cookieCiphertext) return res.status(409).json({ error: 'أضف Cookies حساب تيليجرام أولًا.' });
   try {
     const cookieHeader = decryptSecret(settings.cookieCiphertext);
     const result = await testTikTokSession(cookieHeader);
@@ -1874,7 +1874,7 @@ app.post('/api/admin/tiktok-session/test', requireTelegram, requireAdmin, async 
     settings.lastTestAt = nowIso();
     store.settings.tiktok = settings;
     persist();
-    res.status(502).json({ error: 'فشل اختبار جلسة TikTok. تأكد أن Cookies كاملة وما زالت صالحة، ثم أعد المحاولة.' });
+    res.status(502).json({ error: 'فشل اختبار جلسة تيليجرام. تأكد أن Cookies كاملة وما زالت صالحة، ثم أعد المحاولة.' });
   }
 });
 

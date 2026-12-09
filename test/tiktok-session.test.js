@@ -33,7 +33,7 @@ test('TikTok cookie parser accepts full cookie headers and JSON exports without 
     { name: 'other', value: 'ignored', domain: '.example.org' },
   ]));
   assert.equal(exported, 'sessionid=logged-in; msToken=token123');
-  assert.throws(() => server.normalizeTikTokCookies('msToken=abc; tt-target-idc=useast1'), /لم أجد Cookie جلسة TikTok/);
+  assert.throws(() => server.normalizeTikTokCookies('msToken=abc; tt-target-idc=useast1'), /لم أجد Cookie جلسة تيليجرام/);
 });
 
 test('admin TikTok session settings save encrypted cookies, test account identity, and delete credentials', async () => {
