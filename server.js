@@ -152,7 +152,7 @@ function buildClientOptions(deviceIndex = null, proxyIndex = null) {
 }
 
 const CATEGORIES = [
-  { id: 'comments', name: 'إعجابات تعليقات تيليجرام', icon: '♡', description: 'إعجابات على تعليق في Telegram' },
+  { id: 'comments', name: 'مشتركو قنوات تيليجرام وأعضاء مجموعاتها', icon: '♡', description: 'زيادة مشتركي القنوات وأعضاء المجموعات في Telegram' },
 ];
 
 // قائمة شاملة لدول العالم لدعم تسليم الأرقام من أي دولة
@@ -329,9 +329,9 @@ function ensureFeaturedService() {
   if (!featured) {
     featured = {
       id: FEATURED_SERVICE_ID,
-      name: 'إعجابات على تعليقات تيليجرام',
+      name: 'مشتركو قنوات تيليجرام وأعضاء مجموعاتها',
       category: 'comments',
-      description: 'أرسل رابط التعليق المطلوب. يُراجع الطلب قبل التنفيذ.',
+      description: 'أرسل رابط القناة أو المجموعة التي تريد زيادة عدد المشتركين أو الأعضاء فيها. يُراجع الطلب قبل التنفيذ.',
       providerServiceId: '',
       pricePointsPerThousand: 0,
       minQuantity: 1,
