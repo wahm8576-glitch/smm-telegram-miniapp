@@ -6,7 +6,7 @@
     ar: {
       brand_subtitle: 'منصة الخدمات الذكية', loading: 'نجهّز مساحتك…', nav_home: 'الرئيسية', nav_services: 'الخدمات', nav_tasks: 'المهام', nav_orders: 'طلباتي', nav_profile: 'حسابي', nav_admin: 'الإدارة',
       home_eyebrow: 'مساحتك الرقمية', welcome: 'أهلًا، {name}', home_desc: 'تابع رصيدك وطلباتك ومهامك من مكان واحد.', balance: 'رصيدك الحالي', points: 'نقطة', add_balance: 'شحن الرصيد', quick_stats: 'ملخص حسابك', orders: 'الطلبات', tasks: 'المهام', invites: 'الدعوات', completed: 'مكتمل', pending: 'قيد المراجعة', go_services: 'اطلب خدمة', all_services: 'عرض الخدمات', latest_order: 'آخر طلب', no_orders: 'ما عندك طلبات حتى الآن', explore_services: 'استعرض الخدمة المتاحة', available_service: 'الخدمة المتاحة الآن', featured: 'الخدمة المفعّلة', other_services: 'خدمات أخرى', coming_soon: 'غير متاحة حاليًا', unavailable_desc: 'سيتم تفعيل خدمات أخرى لاحقًا من لوحة الإدارة.',
-      services_title: 'الخدمات', services_desc: 'الخدمة المتاحة حاليًا: إعجابات تعليقات تيليجرام.', tik_comment_title: 'إعجابات على تعليقات تيليجرام', provider_connected: 'إعدادات المزوّد مكتملة', provider_missing: 'بانتظار إعداد المزوّد', price_unset: 'لم يحدد السعر بعد', rate: 'لكل 1,000', service_unconfigured_note: 'يلزم على الإدارة ضبط السعر وربط المزوّد ومعرّف الخدمة قبل قبول الطلبات.', service_manual_note: 'الطلبات تصل إلى الإدارة للمراجعة؛ الإرسال الآلي للمزوّد غير مفعّل حتى اعتماد تفاصيل الربط.', order_now: 'إنشاء طلب', order_form: 'طلب جديد', target_link: 'رابط تعليق تيليجرام', target_hint: 'ألصق رابط التعليق المحدد، وليس رابط الحساب فقط.', quantity: 'الكمية', expected_cost: 'التكلفة التقديرية', submit_order: 'إرسال الطلب', cancel: 'إلغاء', order_created: 'تم إرسال الطلب للإدارة للمراجعة.',
+      services_title: 'الخدمات', services_desc: 'الخدمة المتاحة حاليًا: مشتركو قنوات تيليجرام وأعضاء مجموعاتها.', tik_comment_title: 'مشتركو قنوات تيليجرام وأعضاء مجموعاتها', provider_connected: 'إعدادات المزوّد مكتملة', provider_missing: 'بانتظار إعداد المزوّد', price_unset: 'لم يحدد السعر بعد', rate: 'لكل 1,000', service_unconfigured_note: 'يلزم على الإدارة ضبط السعر وربط المزوّد ومعرّف الخدمة قبل قبول الطلبات.', service_manual_note: 'الطلبات تصل إلى الإدارة للمراجعة؛ الإرسال الآلي للمزوّد غير مفعّل حتى اعتماد تفاصيل الربط.', order_now: 'إنشاء طلب', order_form: 'طلب جديد', target_link: 'رابط قناة أو مجموعة تيليجرام', target_hint: 'أرسل رابط القناة أو المجموعة التي تريد زيادة عدد المشتركين أو الأعضاء فيها.', quantity: 'الكمية', expected_cost: 'التكلفة التقديرية', submit_order: 'إرسال الطلب', cancel: 'إلغاء', order_created: 'تم إرسال الطلب للإدارة للمراجعة.',
       tasks_title: 'المهام والمكافآت', tasks_desc: 'أكمل المهام وأرسل الإثبات لتحصل على النقاط بعد مراجعة الإدارة.', task_follow: 'متابعة قناة', task_social: 'مهمة تواصل اجتماعي', reward: 'المكافأة', open_task: 'فتح المهمة', proof: 'رابط أو وصف الإثبات', submit_proof: 'إرسال للمراجعة', task_pending: 'قيد مراجعة الإثبات', task_approved: 'تم اعتماد المهمة', task_rejected: 'لم تُعتمد — يمكنك إرسال إثبات جديد', no_tasks: 'لا توجد مهام متاحة الآن', task_sent: 'وصل إثبات المهمة للإدارة.',
       orders_title: 'طلباتي', orders_desc: 'سجل الطلبات وحالاتها الحالية.', order_num: 'طلب', order_service: 'الخدمة', qty: 'الكمية', target: 'الرابط', cost: 'التكلفة', status_pending: 'قيد المراجعة', status_processing: 'قيد التنفيذ', status_completed: 'مكتمل', status_rejected: 'مرفوض', rejected_refund: 'تمت إعادة النقاط إلى رصيدك.', no_orders_desc: 'ستظهر طلباتك هنا بعد إرسالها.',
       profile_title: 'ملفي الشخصي', profile_desc: 'بياناتك، إحصائياتك، رصيدك وسجلّك.', profile_data: 'الملف الشخصي', display_name: 'الاسم الظاهر', bio: 'نبذة مختصرة', optional: 'اختياري', telegram_user: 'اسم Telegram', save_profile: 'حفظ التعديلات', profile_saved: 'تم حفظ الملف الشخصي.', account_stats: 'إحصائيات الحساب', completed_orders: 'طلبات مكتملة', pending_orders: 'طلبات مفتوحة', approved_tasks: 'مهام معتمدة', points_earned: 'نقاط مكتسبة', referral_title: 'رابط الدعوة', referral_desc: 'شارك رابطك؛ تُسجل الإحالة عند فتح التطبيق عبر رابط البوت الداعم للإحالات.', copy_link: 'نسخ الرابط', copied: 'تم نسخ رابط الدعوة.', referral_count: 'دعوة', points_history: 'حركة الرصيد', no_points: 'لا توجد حركات رصيد بعد.',
@@ -17,7 +17,7 @@
     en: {
       brand_subtitle: 'Your social growth workspace', loading: 'Preparing your workspace…', nav_home: 'Home', nav_services: 'Services', nav_tasks: 'Tasks', nav_orders: 'Orders', nav_profile: 'Profile', nav_admin: 'Admin',
       home_eyebrow: 'Your digital workspace', welcome: 'Welcome, {name}', home_desc: 'Track your balance, orders, and tasks in one place.', balance: 'Available balance', points: 'points', add_balance: 'Top up', quick_stats: 'Account overview', orders: 'Orders', tasks: 'Tasks', invites: 'Invites', completed: 'Completed', pending: 'In review', go_services: 'Place an order', all_services: 'View services', latest_order: 'Latest order', no_orders: 'No orders yet', explore_services: 'Browse the available service', available_service: 'Available service', featured: 'Active service', other_services: 'Other services', coming_soon: 'Currently unavailable', unavailable_desc: 'More services can be enabled later from the admin panel.',
-      services_title: 'Services', services_desc: 'Currently available: likes on Telegram comments.', tik_comment_title: 'Telegram comment likes', provider_connected: 'Provider settings complete', provider_missing: 'Provider setup required', price_unset: 'Price not set', rate: 'per 1,000', service_unconfigured_note: 'An admin must set the price, provider, and service ID before orders can be accepted.', service_manual_note: 'Orders are reviewed by the admin; automatic provider submission is not enabled until the provider API details are confirmed.', order_now: 'Create order', order_form: 'New order', target_link: 'Telegram comment URL', target_hint: 'Paste the specific comment link, not only the profile URL.', quantity: 'Quantity', expected_cost: 'Estimated cost', submit_order: 'Submit order', cancel: 'Cancel', order_created: 'Order submitted for admin review.',
+      services_title: 'Services', services_desc: 'Currently available: Telegram channel subscribers and group members.', tik_comment_title: 'Telegram channel subscribers and group members', provider_connected: 'Provider settings complete', provider_missing: 'Provider setup required', price_unset: 'Price not set', rate: 'per 1,000', service_unconfigured_note: 'An admin must set the price, provider, and service ID before orders can be accepted.', service_manual_note: 'Orders are reviewed by the admin; automatic provider submission is not enabled until the provider API details are confirmed.', order_now: 'Create order', order_form: 'New order', target_link: 'Telegram channel or group URL', target_hint: 'Enter the Telegram channel or group link whose subscriber or member count you want to grow.', quantity: 'Quantity', expected_cost: 'Estimated cost', submit_order: 'Submit order', cancel: 'Cancel', order_created: 'Order submitted for admin review.',
       tasks_title: 'Tasks & rewards', tasks_desc: 'Complete tasks and submit proof to earn points after admin review.', task_follow: 'Follow a channel', task_social: 'Social account task', reward: 'Reward', open_task: 'Open task', proof: 'Proof URL or description', submit_proof: 'Submit for review', task_pending: 'Proof is under review', task_approved: 'Task approved', task_rejected: 'Not approved — you can resubmit proof', no_tasks: 'No tasks are available right now', task_sent: 'Task proof sent to the admin.',
       orders_title: 'My orders', orders_desc: 'Review your order history and current status.', order_num: 'Order', order_service: 'Service', qty: 'Quantity', target: 'Link', cost: 'Cost', status_pending: 'In review', status_processing: 'Processing', status_completed: 'Completed', status_rejected: 'Rejected', rejected_refund: 'Points were returned to your balance.', no_orders_desc: 'Orders will appear here after you submit one.',
       profile_title: 'My profile', profile_desc: 'Your details, statistics, balance, and activity.', profile_data: 'Profile details', display_name: 'Display name', bio: 'Short bio', optional: 'Optional', telegram_user: 'Telegram username', save_profile: 'Save changes', profile_saved: 'Profile saved.', account_stats: 'Account statistics', completed_orders: 'Completed orders', pending_orders: 'Open orders', approved_tasks: 'Approved tasks', points_earned: 'Points earned', referral_title: 'Invite link', referral_desc: 'Share your link. Referral attribution requires the bot to pass the referral parameter into the Mini App.', copy_link: 'Copy link', copied: 'Invite link copied.', referral_count: 'invites', points_history: 'Balance activity', no_points: 'No balance activity yet.',
@@ -48,6 +48,26 @@
     storage_warning: 'Balances and orders are stored in Firestore. Scheduled backups are not enabled; avoid deleting data manually.',
     stars_webhook_warning: 'Do not enable top-ups until the bot webhook and pre_checkout_query, successful_payment, and TELEGRAM_WEBHOOK_SECRET have been verified.',
     tiktok_session_title: 'Telegram account session', tiktok_session_desc: 'Paste the full cookies as a Cookie header or JSON export. The server encrypts them and never returns them. The data must include sessionid.', tiktok_cookies: 'Full Telegram account cookies', tiktok_cookie_placeholder: 'sessionid=…; sessionid_ss=…; msToken=…', tiktok_save_session: 'Save encrypted cookies', tiktok_test_session: 'Test session', tiktok_clear_session: 'Remove session', tiktok_not_configured: 'No session has been added.', tiktok_not_connected: 'Session is saved, but the connection test has not succeeded.', tiktok_connected: 'Connected to Telegram account @{username}.', tiktok_session_saved: 'Cookies were encrypted and saved on the server.', tiktok_session_cleared: 'Cookies were removed from settings.', tiktok_test_ok: 'Telegram session test succeeded.', tiktok_test_hint: 'This test confirms that the session reaches a Telegram account; it does not itself enable message reading or follow checks.',
+  });
+  Object.assign(i18n.ar, {
+    provider_not_live: 'فحص الربط يقرأ قائمة الخدمات والرصيد فقط ولا ينشئ طلبًا. لا يبدأ الإرسال الآلي إلا بعد تطابق الخدمة والسعر وحدود الكمية.',
+    provider_verify: 'فحص الربط وتفعيل الإرسال الآلي', provider_verified: 'نجح الفحص؛ الإرسال الآلي إلى SmmNine مفعّل.',
+    provider_auto_enabled: 'الإرسال الآلي مفعّل بعد مطابقة الخدمة وحدودها لدى SmmNine.',
+    provider_auto_wait: 'إعدادات المزود محفوظة؛ يلزم فحصها قبل الإرسال الآلي.', provider_service_ready: 'الإرسال الآلي متصل بـ SmmNine',
+    provider_order_id: 'رقم طلب SmmNine', provider_status: 'حالة SmmNine', provider_refresh_status: 'تحديث الحالة من SmmNine',
+    provider_unknown_order: 'استلام SmmNine غير مؤكد؛ لا تُعد الإرسال أو ترفض الطلب قبل التحقق منه في لوحة المزود.', provider_status_updated: 'تم تحديث حالة SmmNine.',
+    provider_reconcile: 'ربط رقم طلب SmmNine بعد التحقق', provider_enter_id: 'أدخل رقم الطلب الذي وجدته في لوحة SmmNine:',
+    provider_confirm_match: 'تأكدت أن هذا الرقم يطابق رابط القناة/المجموعة والكمية في لوحة SmmNine؟',
+  });
+  Object.assign(i18n.en, {
+    provider_not_live: 'The link check reads the service list and balance only; it never creates an order. Automatic submission starts only after the service, price, and quantity limits match.',
+    provider_verify: 'Verify connection and enable automatic orders', provider_verified: 'Check passed; automatic SmmNine submission is enabled.',
+    provider_auto_enabled: 'Automatic submission is enabled after matching the SmmNine service and limits.',
+    provider_auto_wait: 'Provider settings are saved; verify them before automatic submission.', provider_service_ready: 'Automatic submission connected to SmmNine',
+    provider_order_id: 'SmmNine order ID', provider_status: 'SmmNine status', provider_refresh_status: 'Refresh status from SmmNine',
+    provider_unknown_order: 'SmmNine receipt is uncertain; do not retry or reject before checking the provider dashboard.', provider_status_updated: 'SmmNine status updated.',
+    provider_reconcile: 'Link verified SmmNine order ID', provider_enter_id: 'Enter the order ID you found in the SmmNine dashboard:',
+    provider_confirm_match: 'Have you confirmed that this ID matches the channel/group link and quantity in SmmNine?',
   });
   const state = { initData: '', data: null, page: 'home', category: 'all', orderService: null, admin: null, adminTab: 'orders', language: 'ar', theme: 'light' };
   Object.assign(i18n.ar, {
@@ -192,7 +212,22 @@
     return String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
   }
   function displayServiceText(value) {
-    return String(value ?? '').replace(/\bTikTok\b/gi, 'Telegram').replace(/تيك\s*توك/gi, 'تيليجرام').replace(/تيكتوك/gi, 'تيليجرام');
+    const text = String(value ?? '').trim();
+    const serviceNames = new Set([
+      'إعجابات على تعليقات تيليجرام', 'إعجابات تعليقات تيليجرام', 'Telegram comment likes', 'likes on Telegram comments', 'TikTok comment likes',
+      'مشتركو قنوات تيليجرام وأعضاء مجموعاتها', 'Telegram channel subscribers and group members',
+    ]);
+    if (serviceNames.has(text)) return t('tik_comment_title');
+    const serviceDescriptions = new Set([
+      'أرسل رابط التعليق المطلوب. يُراجع الطلب قبل التنفيذ.',
+      'أرسل رابط القناة أو المجموعة التي تريد زيادة عدد المشتركين أو الأعضاء فيها. يُراجع الطلب قبل التنفيذ.',
+      'Enter the Telegram channel or group link whose subscriber or member count you want to grow. The order is reviewed before processing.',
+    ]);
+    if (serviceDescriptions.has(text)) return lang(
+      'أرسل رابط القناة أو المجموعة التي تريد زيادة عدد المشتركين أو الأعضاء فيها. يُراجع الطلب قبل التنفيذ.',
+      'Enter the Telegram channel or group link whose subscriber or member count you want to grow. The order is reviewed before processing.',
+    );
+    return text.replace(/\bTikTok\b/gi, 'Telegram').replace(/تيك\s*توك/gi, 'تيليجرام').replace(/تيكتوك/gi, 'تيليجرام');
   }
   const iconPaths = {
     orders: '<path d="M6 3h9l4 4v14H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M14 3v5h5M8 12h8M8 16h8"/>',
@@ -282,6 +317,8 @@
       <div class="order-card-head"><span class="order-number">${escapeHTML(t('order_num'))} #${escapeHTML(String(order.id).slice(-8).toUpperCase())}</span><span class="status-badge status-${escapeHTML(order.status)}">${escapeHTML(statusLabel(order.status))}</span></div>
       <div class="order-details"><span>${escapeHTML(order.serviceName ? displayServiceText(order.serviceName) : t('tik_comment_title'))}</span><span>${escapeHTML(t('qty'))}: ${num(order.quantity)}</span></div>
       ${admin ? `<div class="order-user">${escapeHTML(order.displayName || order.userId)} · ID ${escapeHTML(order.userId)}</div>` : ''}
+      ${admin && order.providerOrderId ? `<div class="hint-box">${escapeHTML(t('provider_order_id'))}: <b dir="ltr">${escapeHTML(order.providerOrderId)}</b><br>${escapeHTML(t('provider_status'))}: <b>${escapeHTML(order.providerStatus || '—')}</b>${order.providerStatusUpdatedAt ? ` · ${escapeHTML(formatDate(order.providerStatusUpdatedAt))}` : ''}<button class="secondary-button" type="button" data-provider-status="${escapeHTML(order.id)}">${escapeHTML(t('provider_refresh_status'))}</button></div>` : ''}
+      ${admin && ['unknown', 'submitting'].includes(order.providerSubmissionState) ? `<div class="hint-box warning-box">${escapeHTML(t('provider_unknown_order'))}${!order.providerOrderId ? `<button class="secondary-button" type="button" data-provider-reconcile="${escapeHTML(order.id)}">${escapeHTML(t('provider_reconcile'))}</button>` : ''}</div>` : ''}
       <div class="order-target"><span>${escapeHTML(t('target'))}</span><a href="${escapeHTML(order.target)}" target="_blank" rel="noopener noreferrer">${escapeHTML(order.target)}</a></div>
       <div class="order-footer"><span>${escapeHTML(t('cost'))}: <b>${num(order.costPoints)} ${escapeHTML(t('points'))}</b></span><time>${escapeHTML(formatDate(order.createdAt))}</time></div>
       ${admin ? `<label class="admin-select-label">${escapeHTML(t('change_status'))}<select data-order-status="${escapeHTML(order.id)}"><option value="pending" ${order.status === 'pending' ? 'selected' : ''}>${escapeHTML(t('status_pending'))}</option><option value="processing" ${order.status === 'processing' ? 'selected' : ''}>${escapeHTML(t('status_processing'))}</option><option value="completed" ${order.status === 'completed' ? 'selected' : ''}>${escapeHTML(t('status_completed'))}</option><option value="rejected" ${order.status === 'rejected' ? 'selected' : ''}>${escapeHTML(t('status_rejected'))}</option></select></label>` : ''}
@@ -293,11 +330,12 @@
   }
   function serviceCard(service, compact = false) {
     const priced = Number(service.pricePointsPerThousand || 0) > 0;
+    const providerState = service.autoSubmitEnabled ? t('provider_service_ready') : service.configured ? t('provider_auto_wait') : t('provider_missing');
     return `<article class="service-card ${compact ? 'compact-card' : ''}">
       <div class="service-icon">${icon('heart')}</div>
       <div class="service-info"><div class="service-heading"><strong>${escapeHTML(displayServiceText(service.name))}</strong><span class="tag">Telegram</span></div>
         <p>${escapeHTML(service.description ? displayServiceText(service.description) : t('tik_comment_title'))}</p>
-        <div class="service-meta"><span class="service-state waiting">${escapeHTML(service.configured ? lang('إعدادات الربط محفوظة — الإرسال الآلي غير مفعّل', 'Settings saved — automatic submission is disabled') : t('provider_missing'))}</span>${priced ? `<span>${num(service.pricePointsPerThousand)} ${escapeHTML(t('points'))} / 1,000</span>` : `<span class="price-unset">${escapeHTML(t('price_unset'))}</span>`}</div>
+        <div class="service-meta"><span class="service-state waiting">${escapeHTML(providerState)}</span>${priced ? `<span>${num(service.pricePointsPerThousand)} ${escapeHTML(t('points'))} / 1,000</span>` : `<span class="price-unset">${escapeHTML(t('price_unset'))}</span>`}</div>
       </div>
       <button class="arrow-button" data-order-service="${escapeHTML(service.id)}" ${!priced ? 'disabled' : ''} aria-label="${escapeHTML(t('order_now'))}">${icon('arrow')}</button>
     </article>`;
@@ -625,17 +663,31 @@
   }
   function orderForm(service) {
     const priced = Number(service.pricePointsPerThousand || 0) > 0;
-    const configured = Boolean(service.configured);
     return `<section class="form-card order-form"><div class="form-title"><div><span class="eyebrow">${escapeHTML(t('order_form'))}</span><h2>${escapeHTML(displayServiceText(service.name))}</h2></div><button type="button" class="close-button" id="closeOrder">×</button></div>
       <p class="form-help">${escapeHTML(t('target_hint'))}</p>
       ${!priced ? `<div class="hint-box warning-box">${escapeHTML(t('service_unconfigured_note'))}</div>` : ''}
-      ${priced && !configured ? `<div class="hint-box">${escapeHTML(t('service_manual_note'))}</div>` : ''}
+      ${priced && !service.autoSubmitEnabled ? `<div class="hint-box">${escapeHTML(t('service_manual_note'))}</div>` : ''}
       <form id="newOrderForm"><input type="hidden" name="serviceId" value="${escapeHTML(service.id)}">
         <label>${escapeHTML(t('target_link'))}<input name="target" required type="url" inputmode="url" placeholder="https://t.me/…" dir="ltr"></label>
         <label>${escapeHTML(t('quantity'))}<input name="quantity" required type="number" min="${Number(service.minQuantity)}" max="${Number(service.maxQuantity)}" value="${Math.max(1, Number(service.minQuantity))}" inputmode="numeric"></label>
         <div class="estimate-row"><span>${escapeHTML(t('expected_cost'))}</span><strong id="estimatedCost">${num(priced ? Math.max(1, Math.ceil(Number(service.minQuantity) * Number(service.pricePointsPerThousand) / 1000)) : 0)} ${escapeHTML(t('points'))}</strong></div>
         <button class="primary-button" type="submit" ${!priced ? 'disabled' : ''}>${escapeHTML(t('submit_order'))} ${icon('arrow')}</button>
       </form></section>`;
+  }
+  async function getOrderIdempotency(payload, form) {
+    const owner = String(state.data?.me?.telegramId || 'unknown');
+    const material = JSON.stringify({ owner, serviceId: payload.serviceId, target: payload.target, quantity: payload.quantity });
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(material));
+    const fingerprint = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
+    const storageKey = `smmwahm-order-key:${owner}:${fingerprint}`;
+    let key = form.dataset.idempotencyKey || '';
+    if (!key) {
+      try { key = sessionStorage.getItem(storageKey) || ''; } catch (_) { /* use the form-scoped fallback */ }
+    }
+    if (!/^[A-Za-z0-9._:-]{16,128}$/.test(key)) key = crypto.randomUUID();
+    form.dataset.idempotencyKey = key;
+    try { sessionStorage.setItem(storageKey, key); } catch (_) { /* keep the key on this form */ }
+    return { key, storageKey };
   }
   async function submitOrder(event) {
     event.preventDefault();
@@ -645,10 +697,12 @@
     try {
       const payload = Object.fromEntries(new FormData(form).entries());
       payload.quantity = Number(payload.quantity);
-      await api('/api/orders', { method: 'POST', body: JSON.stringify(payload) });
+      const { key, storageKey } = await getOrderIdempotency(payload, form);
+      const result = await api('/api/orders', { method: 'POST', headers: { 'Idempotency-Key': key }, body: JSON.stringify(payload) });
+      try { sessionStorage.removeItem(storageKey); } catch (_) { /* best effort */ }
       state.orderService = null;
       await reloadData();
-      setNav('orders'); render(); showToast(t('order_created'));
+      setNav('orders'); render(); showToast(result.providerReceiptUnknown ? t('provider_unknown_order') : t('order_created'));
     } catch (error) { showToast(error.message, true); button.disabled = false; }
   }
   function renderOrders() {
@@ -859,7 +913,7 @@
     const packages = state.admin.topupPackages || [];
     const topupConfig = state.admin.topupConfig || { customPointsPerStar: 10 };
     return `<section class="form-card"><div class="form-title"><div><span class="eyebrow">${escapeHTML(t('provider_section'))}</span><h2>${escapeHTML(t('provider_setup'))}</h2></div><span class="status-dot ${provider.keyConfigured ? 'ready' : ''}"></span></div>
-      <p class="form-help">${escapeHTML(t('provider_not_live'))}</p><form id="providerForm"><label>${escapeHTML(t('provider_url'))}<input name="baseUrl" type="url" dir="ltr" placeholder="https://" value="${escapeHTML(provider.baseUrl || '')}"></label><label>${escapeHTML(t('provider_key'))}<input name="apiKey" type="password" autocomplete="new-password" placeholder="${escapeHTML(provider.keyConfigured ? t('keep_key') : '')}" ${provider.encryptionReady ? '' : 'disabled'}></label><div class="hint-box ${provider.encryptionReady ? '' : 'warning-box'}">${escapeHTML(provider.encryptionReady ? (provider.keyConfigured ? t('key_configured') : t('encryption_ready')) : t('encryption_missing'))}</div><button class="primary-button" type="submit">${escapeHTML(t('save_provider'))}</button></form></section>
+      <p class="form-help">${escapeHTML(t('provider_not_live'))}</p><form id="providerForm"><label>${escapeHTML(t('provider_url'))}<input name="baseUrl" type="url" dir="ltr" placeholder="https://smmnine.com/api/v2" value="${escapeHTML(provider.baseUrl || '')}"></label><label>${escapeHTML(t('provider_key'))}<input name="apiKey" type="password" autocomplete="new-password" placeholder="${escapeHTML(provider.keyConfigured ? t('keep_key') : '')}" ${provider.encryptionReady ? '' : 'disabled'}></label><div class="hint-box ${provider.encryptionReady ? '' : 'warning-box'}">${escapeHTML(provider.encryptionReady ? (provider.keyConfigured ? t('key_configured') : t('encryption_ready')) : t('encryption_missing'))}</div><button class="primary-button" type="submit">${escapeHTML(t('save_provider'))}</button></form><div class="hint-box ${provider.autoSubmitEnabled ? '' : 'warning-box'}">${escapeHTML(provider.autoSubmitEnabled ? t('provider_auto_enabled') : (provider.verificationIssue || t('provider_auto_wait')))}</div><button class="secondary-button" id="verifyProviderButton" type="button">${escapeHTML(t('provider_verify'))}</button></section>
       <section class="form-card"><div class="form-title"><div><span class="eyebrow">Telegram</span><h2>${escapeHTML(t('tiktok_session_title'))}</h2></div><span class="status-dot ${tiktok.connected ? 'ready' : ''}"></span></div><p class="form-help">${escapeHTML(t('tiktok_session_desc'))}</p><form id="tiktokSessionForm"><label>${escapeHTML(t('tiktok_cookies'))}<textarea name="cookies" required maxlength="24000" rows="6" dir="ltr" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${escapeHTML(t('tiktok_cookie_placeholder'))}"></textarea></label><button class="primary-button" type="submit" ${tiktok.encryptionReady ? '' : 'disabled'}>${escapeHTML(t('tiktok_save_session'))}</button></form><div class="hint-box ${tiktok.connected ? '' : 'warning-box'}">${escapeHTML(tiktok.cookieConfigured ? (tiktok.connected ? t('tiktok_connected', { username: tiktok.username || 'Telegram' }) : t('tiktok_not_connected')) : t('tiktok_not_configured'))}</div><p class="fine-print">${escapeHTML(t('tiktok_test_hint'))}</p><div class="two-field-row"><button class="secondary-button" type="button" data-test-tiktok ${tiktok.cookieConfigured ? '' : 'disabled'}>${escapeHTML(t('tiktok_test_session'))}</button><button class="secondary-button" type="button" data-clear-tiktok ${tiktok.cookieConfigured ? '' : 'disabled'}>${escapeHTML(t('tiktok_clear_session'))}</button></div></section>
       <section class="form-card"><div class="form-title"><div><span class="eyebrow">${escapeHTML(t('topup_title'))}</span><h2>${escapeHTML(t('topup_packages'))}</h2></div></div><form id="adminTopupSettingsForm"><label>${escapeHTML(t('admin_points_per_star'))}<input name="customPointsPerStar" type="number" min="1" max="100000" step="1" value="${Number(topupConfig.customPointsPerStar)}" required></label><p class="form-help">${escapeHTML(t('custom_min', { min: num(10) }))}</p><button class="primary-button" type="submit">${escapeHTML(t('save_topup_settings'))}</button></form><form id="adminPackageForm" class="package-form"><label>${escapeHTML(t('package_name'))}<input name="title" required maxlength="32" placeholder="${escapeHTML(t('package_title'))}"></label><div class="two-field-row"><label>${escapeHTML(t('package_stars'))}<input name="stars" required type="number" min="1" max="100000"></label><label>${escapeHTML(t('package_points_admin'))}<input name="points" required type="number" min="1" max="10000000"></label></div><button class="primary-button" type="submit">${escapeHTML(t('add_package'))}</button></form>
       ${packages.length ? `<div class="admin-package-list">${packages.map((item) => `<form class="admin-package-row" data-edit-package="${escapeHTML(item.id)}"><label><span>${escapeHTML(t('package_name'))}</span><input name="title" value="${escapeHTML(item.title)}" maxlength="32" required></label><label><span>${escapeHTML(t('package_stars'))}</span><input name="stars" type="number" min="1" value="${Number(item.stars)}" required></label><label><span>${escapeHTML(t('package_points_admin'))}</span><input name="points" type="number" min="1" value="${Number(item.points)}" required></label><label class="switch-row"><span>${escapeHTML(t('enabled'))}</span><input type="checkbox" name="enabled" ${item.enabled ? 'checked' : ''}><i></i></label><button class="secondary-button" type="submit">${escapeHTML(t('save_task'))}</button></form>`).join('')}</div>` : ''}</section>
@@ -890,6 +944,28 @@
       try { await api('/api/admin/provider', { method: 'POST', body: JSON.stringify(Object.fromEntries(new FormData(providerForm).entries())) }); await refreshAdmin(); renderAdmin(); showToast(t('key_saved')); }
       catch (error) { showToast(error.message, true); button.disabled = false; }
     });
+    $('#verifyProviderButton')?.addEventListener('click', async (event) => {
+      const button = event.currentTarget; button.disabled = true;
+      try { await api('/api/admin/provider/verify', { method: 'POST', body: '{}' }); await refreshAdmin(); renderAdmin(); showToast(t('provider_verified')); }
+      catch (error) { try { await refreshAdmin(); renderAdmin(); } catch (_) {} showToast(error.message, true); }
+      finally { if (button.isConnected) button.disabled = false; }
+    });
+    $$('[data-provider-status]').forEach((button) => button.addEventListener('click', async () => {
+      button.disabled = true;
+      try { await api(`/api/admin/orders/${encodeURIComponent(button.dataset.providerStatus)}/provider-status`, { method: 'POST', body: '{}' }); await refreshAdmin(); renderAdmin(); showToast(t('provider_status_updated')); }
+      catch (error) { showToast(error.message, true); button.disabled = false; }
+    }));
+    $$('[data-provider-reconcile]').forEach((button) => button.addEventListener('click', async () => {
+      const providerOrderId = window.prompt(t('provider_enter_id'))?.trim();
+      if (!providerOrderId || !window.confirm(t('provider_confirm_match'))) return;
+      button.disabled = true;
+      try {
+        await api(`/api/admin/orders/${encodeURIComponent(button.dataset.providerReconcile)}/provider-reconcile`, {
+          method: 'POST', body: JSON.stringify({ providerOrderId, confirmMatch: true }),
+        });
+        await refreshAdmin(); renderAdmin(); showToast(t('provider_status_updated'));
+      } catch (error) { showToast(error.message, true); button.disabled = false; }
+    }));
     const tiktokSessionForm = $('#tiktokSessionForm');
     if (tiktokSessionForm) tiktokSessionForm.addEventListener('submit', async (event) => {
       event.preventDefault(); const button = $('button[type="submit"]', tiktokSessionForm); button.disabled = true;

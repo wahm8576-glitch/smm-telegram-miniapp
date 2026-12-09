@@ -1,6 +1,6 @@
 # SMM WAHM Telegram Mini App
 
-A bilingual (Arabic/English) Telegram Mini App for one active service—TikTok comment likes—with user profiles, points, order tracking, admin-managed social tasks, referral tracking, and Telegram Stars top-ups. Admin access is restricted to Telegram ID `5653088167`.
+A bilingual (Arabic/English) Telegram Mini App for one active service—Telegram channel and group members—with user profiles, points, order tracking, admin-managed social tasks, referral tracking, and Telegram Stars top-ups. Admin access is restricted to Telegram ID `5653088167`.
 
 ## Run locally
 
@@ -15,13 +15,19 @@ Open the app through its Telegram Web App context. Protected API requests requir
 
 - SMM WAHM branding, Arabic/English language toggle, and light/dark theme.
 - Profile editing, balance and activity statistics, order history, referral link, task submissions, and Telegram Stars package display.
-- The only customer-facing SMM service is TikTok comment likes. Other service categories are not exposed as active services.
+- The only customer-facing SMM service is Telegram channel/group members. Other service categories are not exposed as active services.
 - Admin controls for the service name, provider service ID, point price, allowed quantity range, and enabled state; order statuses and point adjustments; social-task creation and review; and editable Stars packages plus the custom points-per-Star rate.
-- Provider URL and API key entry in the admin panel. The API key is encrypted before storage and is never returned by an API. This build does **not** send orders to a provider because the provider and its API protocol have not been supplied/confirmed.
+- SmmNine API URL and API key entry in the admin panel. The key is encrypted before storage and is never returned by an API. Provider submission uses `https://smmnine.com/api/v2` and POST form actions for services, balance, add, and status.
 - Telegram channel/group tasks can check the authenticated Telegram user's membership directly through `getChatMember`; the user does not submit a link or proof. The bot must be an administrator in the target chat.
 - Admins can store a complete TikTok cookie export encrypted in the configured persistence backend (Firestore in production) and test the web session. Cookies are never returned by an API. The test does **not** enable inbox reading or automatic follow verification; TikTok does not provide a general-purpose official API for those personal-account checks.
-- Order cost is reserved in points when a priced order is submitted; rejecting an order returns those points exactly once.
+- Order cost is reserved in points when a priced order is submitted; rejecting an order returns those points exactly once. Provider submissions save the order and a hashed idempotency key before sending, preventing repeat submissions and double deductions for the same retry key. SmmNine order IDs and statuses are saved when returned.
 - Stars invoices use Telegram's `XTR` currency. Points are credited only after a matching, verified Telegram successful-payment update reaches `/api/telegram/webhook`.
+
+## SmmNine order flow
+
+Automatic sending remains disabled until an administrator runs the read-only provider verification. That check calls only `services` and `balance`; it enables submission only when the configured service ID exists in the account's live catalog, the service is identified as Telegram members/subscribers, the app's price and quantity bounds are valid, and the account has a positive balance. The app stores a snapshot of the selected service and checks it again before each order; a changed service or price disables automatic sending.
+
+No public catalog service ID is assumed. The configured ID, customer points price, and quantity range must come from the application's existing settings and pass the account-authenticated check. A provider rejection is saved and refunded once. A network failure or missing receipt is recorded as an unknown outcome and is not resent or refunded automatically; admins must locate the matching order in SmmNine, then enter its ID so the app can confirm the current status through a read-only API call. This prevents an accidental duplicate order or refund for work the provider may have accepted. Provider IDs and status details are kept out of customer-facing order responses and shown only in admin views. Provider response bodies are read with a 2 MiB streaming cap.
 
 ## Server configuration needed
 
@@ -37,7 +43,7 @@ Configure these values in the hosting service before relying on protected produc
 
 Do not replace or reconfigure an existing bot webhook until the bot's current webhook and update-handling setup are checked. If another service already owns the bot webhook, that service must securely forward the needed payment updates or coordinate a shared update handler. Do not enable Stars or create invoices before this is tested. No webhook was changed as part of this code update.
 
-The provider panel accepts an HTTPS API URL and stores an encrypted API key. The provider's service ID is editable on the TikTok comment-likes service. The actual order adapter must be implemented only after the selected provider's API format is known; this review build does not make paid provider calls.
+The provider panel accepts the exact SmmNine API URL and stores an encrypted API key. The provider's service ID and customer-facing price/quantity limits remain editable on the Telegram-members service. Do not enable automatic sending until the account's read-only service-list and balance checks succeed. Tests use a mocked provider and never submit a live paid order.
 
 ## Storage and deployment
 
