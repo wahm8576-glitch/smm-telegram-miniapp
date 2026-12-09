@@ -41,7 +41,6 @@ const ADMIN_TELEGRAM_ID = '5653088167';
 const BOT_USERNAME = String(process.env.TELEGRAM_BOT_USERNAME || 'UrlHackerBot').replace(/^@/, '');
 const DATA_FILE = process.env.DATA_FILE || path.join(__dirname, 'data', 'store.json');
 const MAX_AUTH_AGE_SECONDS = 24 * 60 * 60;
-const FEATURED_SERVICE_ID = 'tiktok_comment_likes';
 const HOME_SCREEN_TASK_ID = 'home-screen-shortcut';
 
 // إعدادات Telegram Client API (MTProto)
@@ -151,10 +150,6 @@ function buildClientOptions(deviceIndex = null, proxyIndex = null) {
   };
 }
 
-const CATEGORIES = [
-  { id: 'comments', name: 'إعجابات تعليقات تيك توك', icon: '♡', description: 'إعجابات على تعليق في TikTok' },
-];
-
 // قائمة شاملة لدول العالم لدعم تسليم الأرقام من أي دولة
 const SUPPORTED_COUNTRIES = [
   { code: 'SA', name: 'السعودية', dial: '+966', flag: '🇸🇦' },
@@ -216,6 +211,7 @@ function emptyState() {
     users: {},
     services: [],
     orders: [],
+    promotionRequests: [],
     pointsLedger: [],
     tasks: [],
     taskSubmissions: [],
@@ -228,6 +224,20 @@ function emptyState() {
       provider: {},
       tiktok: {},
       topupConfig: normalizeTopupConfig(),
+      promotion: {
+        enabled: true,
+        eyebrow: 'ترويج تيليجرام',
+        title: 'تمويل قنوات ومجموعات تيليجرام',
+        description: 'أرسل رابط القناة أو المجموعة فقط؛ نراجع الطلب ونتواصل معك لتأكيد تفاصيل الحملة قبل التنفيذ.',
+        audienceText: 'هدف الحملة: الوصول إلى أعضاء عرب حقيقيين ومتفاعلين عبر ترويج مناسب على تيليجرام.',
+        networkText: 'يُحدَّد مزوّد وقنوات الترويج المناسبة بعد مراجعة الطلب.',
+        linkLabel: 'رابط القناة أو المجموعة',
+        linkHelp: 'أدخل رابطًا عامًا أو رابط دعوة من t.me أو telegram.me.',
+        linkPlaceholder: 'https://t.me/YourChannel',
+        submitLabel: 'إرسال طلب التمويل',
+        notice: 'الطلب للمراجعة فقط؛ لا يبدأ تنفيذ تلقائي ولا يُخصم رصيد في هذه النسخة.',
+        pausedText: 'طلبات التمويل متوقفة مؤقتًا. يرجى المحاولة لاحقًا.',
+      },
       tgAccountSale: {
         enabled: true,
         rewardPoints: 300, // الرصيد الممنوح لكل حساب (مثلاً 300 نقطة تعادل 0.3$)
@@ -249,6 +259,7 @@ function ensureStore() {
       users: loaded.users && typeof loaded.users === 'object' ? loaded.users : {},
       services: Array.isArray(loaded.services) ? loaded.services : [],
       orders: Array.isArray(loaded.orders) ? loaded.orders : [],
+      promotionRequests: Array.isArray(loaded.promotionRequests) ? loaded.promotionRequests : [],
       pointsLedger: Array.isArray(loaded.pointsLedger) ? loaded.pointsLedger : [],
       tasks: Array.isArray(loaded.tasks) ? loaded.tasks : [],
       taskSubmissions: Array.isArray(loaded.taskSubmissions) ? loaded.taskSubmissions : [],
@@ -262,6 +273,7 @@ function ensureStore() {
         provider: loaded.settings?.provider && typeof loaded.settings.provider === 'object' ? loaded.settings.provider : {},
         tiktok: loaded.settings?.tiktok && typeof loaded.settings.tiktok === 'object' ? loaded.settings.tiktok : {},
         topupConfig: normalizeTopupConfig(loaded.settings?.topupConfig),
+        promotion: normalizePromotionSettings(loaded.settings?.promotion),
         tgAccountSale: {
           enabled: loaded.settings?.tgAccountSale?.enabled !== false,
           rewardPoints: Number(loaded.settings?.tgAccountSale?.rewardPoints || 300),
@@ -313,34 +325,44 @@ function queueFirestoreTransaction(mutator, afterCommit) {
 
 function makeId(prefix) { return `${prefix}_${crypto.randomBytes(8).toString('hex')}`; }
 function cleanText(value, maxLength) { return String(value || '').trim().slice(0, maxLength); }
+function normalizePromotionSettings(value = {}) {
+  const defaults = persistenceEmptyState().settings.promotion;
+  const source = value && typeof value === 'object' ? value : {};
+  return {
+    enabled: source.enabled !== false,
+    eyebrow: cleanText(source.eyebrow, 80) || defaults.eyebrow,
+    title: cleanText(source.title, 100) || defaults.title,
+    description: cleanText(source.description, 280) || defaults.description,
+    audienceText: cleanText(source.audienceText, 240) || defaults.audienceText,
+    networkText: cleanText(source.networkText, 180) || defaults.networkText,
+    linkLabel: cleanText(source.linkLabel, 80) || defaults.linkLabel,
+    linkHelp: cleanText(source.linkHelp, 180) || defaults.linkHelp,
+    linkPlaceholder: cleanText(source.linkPlaceholder, 120) || defaults.linkPlaceholder,
+    submitLabel: cleanText(source.submitLabel, 80) || defaults.submitLabel,
+    notice: cleanText(source.notice, 280) || defaults.notice,
+    pausedText: cleanText(source.pausedText, 240) || defaults.pausedText,
+  };
+}
 function isHttpsUrl(value) {
   try { const url = new URL(value); return url.protocol === 'https:' && !url.username && !url.password; }
   catch (_) { return false; }
+}
+function isTelegramChannelLink(value) {
+  try {
+    const url = new URL(value);
+    if (url.protocol !== 'https:' || !['t.me', 'telegram.me'].includes(url.hostname.toLowerCase()) || url.username || url.password || (url.port && url.port !== '443')) return false;
+    const route = url.pathname.replace(/\/$/, '');
+    return /^\/(?:[A-Za-z0-9_]{5,32}|\+[A-Za-z0-9_-]{5,128}|joinchat\/[A-Za-z0-9_-]{5,128}|s\/[A-Za-z0-9_]{5,32})$/.test(route);
+  } catch (_) { return false; }
 }
 function nowIso() { return new Date().toISOString(); }
 
 function ensureFeaturedService() {
   if (!Array.isArray(store.homeScreenCompletions)) store.homeScreenCompletions = [];
   if (!Array.isArray(store.telegramAccounts)) store.telegramAccounts = [];
+  if (!Array.isArray(store.promotionRequests)) store.promotionRequests = [];
   if (!store.settings.tgAccountSale) {
     store.settings.tgAccountSale = { enabled: true, rewardPoints: 300, customCountryRates: {} };
-  }
-  let featured = store.services.find((item) => item.id === FEATURED_SERVICE_ID);
-  if (!featured) {
-    featured = {
-      id: FEATURED_SERVICE_ID,
-      name: 'إعجابات على تعليقات تيك توك',
-      category: 'comments',
-      description: 'أرسل رابط التعليق المطلوب. يُراجع الطلب قبل التنفيذ.',
-      providerServiceId: '',
-      pricePointsPerThousand: 0,
-      minQuantity: 1,
-      maxQuantity: 1000,
-      enabled: true,
-      createdAt: nowIso(),
-      updatedAt: nowIso(),
-    };
-    store.services.push(featured);
   }
   store.services = store.services.map((service) => ({
     providerServiceId: '',
@@ -348,10 +370,10 @@ function ensureFeaturedService() {
     minQuantity: 1,
     maxQuantity: 1000,
     ...service,
-    enabled: service.id === FEATURED_SERVICE_ID ? Boolean(service.enabled) : false,
+    enabled: false,
   }));
-  if (store.services.some((service) => service.id === FEATURED_SERVICE_ID && !Object.hasOwn(service, 'enabled'))) featured.enabled = true;
   store.settings.topupConfig = normalizeTopupConfig(store.settings.topupConfig);
+  store.settings.promotion = normalizePromotionSettings(store.settings.promotion);
   if (!store.settings.tiktok || typeof store.settings.tiktok !== 'object') store.settings.tiktok = {};
   if (store.topupPackages.length === 0) {
     store.topupPackages = DEFAULT_TOPUP_PACKAGES.map((item) => ({ ...item, createdAt: nowIso(), updatedAt: nowIso() }));
@@ -1351,14 +1373,14 @@ function publicTask(task) {
 function publicPackage(item) { return { id: item.id, title: item.title, stars: item.stars, points: item.points }; }
 function sortedNewest(list, limit = 100) { return list.slice().sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || ''))).slice(0, limit); }
 function userStats(userId) {
-  const orders = store.orders.filter((item) => item.userId === userId);
+  const orders = store.promotionRequests.filter((item) => item.userId === userId);
   const referrals = Object.values(store.users).filter((item) => item.referrerId === userId).length;
   const submissions = store.taskSubmissions.filter((item) => item.userId === userId);
   const approvedTasks = submissions.filter((item) => item.status === 'approved').length;
   const totalEarned = store.pointsLedger.filter((item) => item.userId === userId && item.amount > 0).reduce((sum, item) => sum + item.amount, 0);
   return {
     totalOrders: orders.length,
-    pendingOrders: orders.filter((item) => item.status === 'pending' || item.status === 'processing').length,
+    pendingOrders: orders.filter((item) => item.status === 'pending' || item.status === 'reviewing').length,
     completedOrders: orders.filter((item) => item.status === 'completed').length,
     approvedTasks,
     pendingTasks: submissions.filter((item) => item.status === 'pending').length,
@@ -1367,72 +1389,6 @@ function userStats(userId) {
   };
 }
 
-function normalizeTikTokCookies(value) {
-  const raw = String(value || '').trim();
-  if (!raw || raw.length > 24000) throw new Error('ألصق ملف Cookies كاملًا بحجم لا يتجاوز 24 كيلوبايت.');
-  let entries;
-  try {
-    const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed)) entries = parsed;
-    else if (parsed && typeof parsed === 'object') entries = Array.isArray(parsed.cookies) ? parsed.cookies : Object.entries(parsed).map(([name, cookieValue]) => ({ name, value: cookieValue }));
-    else entries = null;
-  } catch (_) { entries = null; }
-  const cookies = [];
-  if (entries) {
-    for (const item of entries) {
-      if (!item || typeof item !== 'object') continue;
-      const domain = String(item.domain || '').toLowerCase();
-      if (domain && !domain.includes('tiktok.com')) continue;
-      const name = String(item.name || '').trim();
-      const cookieValue = String(item.value ?? '').trim();
-      if (/^[A-Za-z0-9_!#$%&'*+.^`|~-]{1,128}$/.test(name) && cookieValue && !/[\r\n;]/.test(cookieValue)) cookies.push([name, cookieValue]);
-    }
-  } else {
-    const header = raw.replace(/^cookie\s*:\s*/i, '');
-    for (const part of header.split(';')) {
-      const splitAt = part.indexOf('=');
-      if (splitAt < 1) continue;
-      const name = part.slice(0, splitAt).trim();
-      const cookieValue = part.slice(splitAt + 1).trim();
-      if (/^[A-Za-z0-9_!#$%&'*+.^`|~-]{1,128}$/.test(name) && cookieValue && !/[\r\n;]/.test(cookieValue)) cookies.push([name, cookieValue]);
-    }
-  }
-  const unique = new Map(cookies);
-  const hasSession = unique.has('sessionid') || unique.has('sessionid_ss') || unique.has('sessionid_v2');
-  if (!hasSession) throw new Error('لم أجد Cookie جلسة TikTok مثل sessionid أو sessionid_ss ضمن البيانات.');
-  if (unique.size > 100) throw new Error('ملف Cookies يحتوي على عدد أكبر من المتغيرات المسموح.');
-  return [...unique].map(([name, cookieValue]) => `${name}=${cookieValue}`).join('; ');
-}
-function tiktokSettingsForAdmin() {
-  const settings = store.settings.tiktok || {};
-  return {
-    cookieConfigured: Boolean(settings.cookieCiphertext),
-    connected: Boolean(settings.connected),
-    username: settings.username || '',
-    updatedAt: settings.updatedAt || '',
-    lastTestAt: settings.lastTestAt || '',
-    encryptionReady: Boolean(providerEncryptionKey()),
-  };
-}
-async function testTikTokSession(cookieHeader) {
-  const response = await fetch('https://www.tiktok.com/passport/web/account/info/?aid=1988&app_name=tiktok_web', {
-    headers: {
-      Accept: 'application/json, text/plain, */*',
-      Cookie: cookieHeader,
-      Referer: 'https://www.tiktok.com/',
-      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
-    },
-    signal: AbortSignal.timeout(12000),
-  });
-  const payload = await response.json().catch(() => null);
-  if (!response.ok || !payload || (payload.status_code !== undefined && Number(payload.status_code) !== 0)) throw new Error('تعذر تأكيد جلسة TikTok من الخدمة.');
-  const data = payload.data || payload;
-  const account = data.user || data.user_info || data.account || data;
-  const username = cleanText(account.unique_id || account.uniqueId || account.username || account.screen_name || '', 64).replace(/^@/, '');
-  const userId = cleanText(account.user_id || account.userId || account.uid || '', 64);
-  if (!username && !userId) throw new Error('وصل رد TikTok لكن لم أستطع تأكيد هوية الحساب.');
-  return { username };
-}
 function providerSettingsForAdmin() {
   const provider = store.settings.provider || {};
   return {
@@ -1441,6 +1397,10 @@ function providerSettingsForAdmin() {
     encryptionReady: Boolean(providerEncryptionKey()),
     updatedAt: provider.updatedAt || '',
   };
+}
+function promotionSettingsForClient() {
+  const { enabled, eyebrow, title, description, audienceText, networkText, linkLabel, linkHelp, linkPlaceholder, submitLabel, notice, pausedText } = normalizePromotionSettings(store.settings.promotion);
+  return { enabled, eyebrow, title, description, audienceText, networkText, linkLabel, linkHelp, linkPlaceholder, submitLabel, notice, pausedText };
 }
 async function telegramApi(method, payload) {
   const token = process.env.TELEGRAM_BOT_TOKEN;
@@ -1536,14 +1496,15 @@ app.get('/api/bootstrap', requireTelegram, (req, res) => {
     isAdmin: req.telegramUser.id === ADMIN_TELEGRAM_ID,
     topupsEnabled: process.env.TELEGRAM_STARS_ENABLED === 'true' && Boolean(process.env.TELEGRAM_WEBHOOK_SECRET && process.env.TELEGRAM_BOT_TOKEN),
     topupConfig: normalizeTopupConfig(store.settings.topupConfig),
+    promotionSettings: promotionSettingsForClient(),
     tgAccountSale: {
       enabled: Boolean(store.settings.tgAccountSale?.enabled !== false && TG_API_ID && TG_API_HASH),
       defaultRewardPoints: Number(store.settings.tgAccountSale?.rewardPoints || 300),
       countries: SUPPORTED_COUNTRIES.map((c) => ({ ...c, rewardPoints: getRewardForCountry(c.code) })),
     },
-    categories: CATEGORIES,
-    services: store.services.filter((item) => item.enabled && item.id === FEATURED_SERVICE_ID).map(publicService),
+    services: [],
     orders: userOrders,
+    promotionRequests: sortedNewest(store.promotionRequests.filter((item) => item.userId === req.telegramUser.id), 100).map(({ id, target, status, createdAt, updatedAt }) => ({ id, target, status, createdAt, updatedAt })),
     pointsHistory: sortedNewest(store.pointsLedger.filter((item) => item.userId === req.telegramUser.id), 50),
     tasks: store.tasks.filter((task) => task.enabled).map((task) => ({
       ...publicTask(task),
@@ -1568,28 +1529,27 @@ app.put('/api/profile', requireTelegram, (req, res) => {
 });
 
 app.post('/api/orders', requireTelegram, (req, res) => {
-  const serviceId = cleanText(req.body && req.body.serviceId, 80);
-  const service = store.services.find((item) => item.id === serviceId && item.enabled && item.id === FEATURED_SERVICE_ID);
-  if (!service) return res.status(400).json({ error: 'الخدمة غير متاحة حاليًا.' });
+  res.status(410).json({ error: 'مسار الطلبات القديم متوقف. استخدم صفحة ترويج تيليجرام.' });
+});
+
+app.post('/api/promotion-requests', requireTelegram, async (req, res) => {
+  if (!normalizePromotionSettings(store.settings.promotion).enabled) return res.status(403).json({ error: 'طلبات التمويل متوقفة مؤقتًا من الإدارة.' });
   const target = cleanText(req.body && req.body.target, 500);
-  const quantity = Number(req.body && req.body.quantity);
-  if (!isHttpsUrl(target)) return res.status(400).json({ error: 'أدخل رابطًا آمنًا يبدأ بـ https://.' });
-  if (!Number.isInteger(quantity) || quantity < service.minQuantity || quantity > service.maxQuantity) return res.status(400).json({ error: `الكمية يجب أن تكون بين ${service.minQuantity} و${service.maxQuantity}.` });
-  const price = Number(service.pricePointsPerThousand || 0);
-  if (!Number.isFinite(price) || price <= 0) return res.status(409).json({ error: 'الخدمة لم تُسعّر بعد. راجع الإدارة قبل إرسال الطلب.' });
-  const costPoints = Math.max(1, Math.ceil(quantity * price / 1000));
+  if (!isTelegramChannelLink(target)) return res.status(400).json({ error: 'أدخل رابط قناة أو مجموعة صالحًا من t.me.' });
+  const existing = store.promotionRequests.find((item) => item.userId === req.telegramUser.id && item.target.toLowerCase() === target.toLowerCase() && ['pending', 'reviewing'].includes(item.status));
+  if (existing) return res.status(409).json({ error: 'لديك طلب مفتوح لهذا الرابط بالفعل.' });
   const user = upsertUser(req.telegramUser);
-  if (Number(user.points || 0) < costPoints) return res.status(400).json({ error: `رصيدك غير كافٍ. تحتاج ${costPoints} نقطة لإرسال هذا الطلب.` });
-  user.points -= costPoints;
-  const order = {
-    id: makeId('ord'), userId: req.telegramUser.id, displayName: user.displayName, username: user.username,
-    serviceId: service.id, serviceName: service.name, category: service.category, target, quantity, costPoints,
-    status: 'pending', refundedAt: '', createdAt: nowIso(), updatedAt: nowIso(),
+  const request = {
+    id: makeId('promo'), userId: user.telegramId, displayName: user.displayName, username: user.username,
+    target, status: 'pending', createdAt: nowIso(), updatedAt: nowIso(),
   };
-  store.orders.push(order);
-  store.pointsLedger.push({ id: makeId('pts'), userId: req.telegramUser.id, amount: -costPoints, note: `حجز رصيد للطلب ${order.id.slice(-8).toUpperCase()}`, createdAt: nowIso(), adminId: 'order' });
-  persist();
-  res.status(201).json({ ok: true, order: orderForClient(order), balance: user.points });
+  store.promotionRequests.push(request);
+  try { await persist(); }
+  catch (_) {
+    store.promotionRequests = store.promotionRequests.filter((item) => item.id !== request.id);
+    return res.status(503).json({ error: 'تعذر حفظ طلب التمويل. حاول مرة أخرى لاحقًا.' });
+  }
+  res.status(201).json({ ok: true, request: { id: request.id, target: request.target, status: request.status, createdAt: request.createdAt, updatedAt: request.updatedAt } });
 });
 
 app.post('/api/tasks/:id/submit', requireTelegram, (req, res) => {
@@ -1769,60 +1729,55 @@ app.get('/api/admin/dashboard', requireTelegram, requireAdmin, (req, res) => {
   res.json({
     services: store.services,
     orders: sortedNewest(store.orders, 300).map(orderForClient),
+    promotionRequests: sortedNewest(store.promotionRequests, 300),
     users,
     tasks: store.tasks,
     taskSubmissions: sortedNewest(store.taskSubmissions, 250),
     topupPackages: store.topupPackages,
     topups: sortedNewest(store.topups, 100).map(({ id, userId, stars, points, status, createdAt, paidAt }) => ({ id, userId, stars, points, status, createdAt, paidAt })),
     topupConfig: normalizeTopupConfig(store.settings.topupConfig),
+    promotionSettings: promotionSettingsForClient(),
     providerSettings: providerSettingsForAdmin(),
-    pendingCount: store.orders.filter((item) => item.status === 'pending').length,
+    pendingCount: store.promotionRequests.filter((item) => item.status === 'pending').length,
     pendingTaskCount: store.taskSubmissions.filter((item) => item.status === 'pending').length,
     pendingTopupCount: store.topups.filter((item) => item.status === 'pending').length,
     totalUsers: Object.keys(store.users).length,
-    tiktokSettings: tiktokSettingsForAdmin(),
     tgAccounts,
     tgAccountSaleSettings: store.settings.tgAccountSale || { enabled: true, rewardPoints: 300, customCountryRates: {} },
   });
 });
 
+app.put('/api/admin/promotion-settings', requireTelegram, requireAdmin, async (req, res) => {
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const title = cleanText(body.title, 100);
+  const description = cleanText(body.description, 280);
+  const audienceText = cleanText(body.audienceText, 240);
+  const networkText = cleanText(body.networkText, 180);
+  const notice = cleanText(body.notice, 280);
+  if (!title || !description || !audienceText || !networkText || !notice) {
+    return res.status(400).json({ error: 'أكمل نصوص إعدادات التمويل قبل الحفظ.' });
+  }
+  const previous = store.settings.promotion;
+  store.settings.promotion = normalizePromotionSettings({
+    ...previous,
+    ...body,
+    enabled: body.enabled === true,
+    title, description, audienceText, networkText, notice,
+  });
+  try { await persist(); }
+  catch (_) {
+    store.settings.promotion = previous;
+    return res.status(503).json({ error: 'تعذر حفظ إعدادات التمويل.' });
+  }
+  res.json({ ok: true, promotionSettings: promotionSettingsForClient() });
+});
+
 app.post('/api/admin/services', requireTelegram, requireAdmin, (req, res) => {
-  const name = cleanText(req.body && req.body.name, 80);
-  const description = cleanText(req.body && req.body.description, 240);
-  if (!name) return res.status(400).json({ error: 'اكتب اسم الخدمة.' });
-  const service = {
-    id: makeId('svc'), name, category: 'comments', description, providerServiceId: '',
-    pricePointsPerThousand: 0, minQuantity: 1, maxQuantity: 1000, enabled: false,
-    createdAt: nowIso(), updatedAt: nowIso(),
-  };
-  store.services.push(service);
-  persist();
-  res.status(201).json({ ok: true, service });
+  res.status(410).json({ error: 'إدارة الخدمات القديمة متوقفة؛ استخدم إعدادات حملة تيليجرام.' });
 });
 
 app.put('/api/admin/services/:id', requireTelegram, requireAdmin, (req, res) => {
-  const service = store.services.find((item) => item.id === req.params.id);
-  if (!service) return res.status(404).json({ error: 'الخدمة غير موجودة.' });
-  const name = cleanText(req.body && req.body.name, 80);
-  const description = cleanText(req.body && req.body.description, 240);
-  const providerServiceId = cleanText(req.body && req.body.providerServiceId, 100);
-  const price = Number(req.body && req.body.pricePointsPerThousand);
-  const minQuantity = Number(req.body && req.body.minQuantity);
-  const maxQuantity = Number(req.body && req.body.maxQuantity);
-  if (!name) return res.status(400).json({ error: 'اكتب اسم الخدمة.' });
-  if (!Number.isInteger(price) || price < 0 || price > 1000000) return res.status(400).json({ error: 'سعر النقاط لكل ألف يجب أن يكون عددًا صحيحًا غير سالب.' });
-  if (!Number.isInteger(minQuantity) || !Number.isInteger(maxQuantity) || minQuantity < 1 || maxQuantity < minQuantity || maxQuantity > 1000000) return res.status(400).json({ error: 'نطاق الكمية غير صالح.' });
-  service.name = name;
-  service.category = 'comments';
-  service.description = description;
-  service.providerServiceId = providerServiceId;
-  service.pricePointsPerThousand = price;
-  service.minQuantity = minQuantity;
-  service.maxQuantity = maxQuantity;
-  service.enabled = service.id === FEATURED_SERVICE_ID ? Boolean(req.body && req.body.enabled) : false;
-  service.updatedAt = nowIso();
-  persist();
-  res.json({ ok: true, service });
+  res.status(410).json({ error: 'إدارة الخدمات القديمة متوقفة؛ استخدم إعدادات حملة تيليجرام.' });
 });
 
 app.post('/api/admin/provider', requireTelegram, requireAdmin, (req, res) => {
@@ -1837,51 +1792,6 @@ app.post('/api/admin/provider', requireTelegram, requireAdmin, (req, res) => {
   store.settings.provider.updatedAt = nowIso();
   persist();
   res.json({ ok: true, providerSettings: providerSettingsForAdmin() });
-});
-
-app.post('/api/admin/tiktok-session', requireTelegram, requireAdmin, (req, res) => {
-  let cookieHeader;
-  try { cookieHeader = normalizeTikTokCookies(req.body && req.body.cookies); }
-  catch (error) { return res.status(400).json({ error: error.message }); }
-  try {
-    store.settings.tiktok = {
-      cookieCiphertext: encryptSecret(cookieHeader),
-      connected: false,
-      username: '',
-      updatedAt: nowIso(),
-      lastTestAt: '',
-    };
-  } catch (error) { return res.status(503).json({ error: error.message }); }
-  persist();
-  res.json({ ok: true, tiktokSettings: tiktokSettingsForAdmin() });
-});
-
-app.post('/api/admin/tiktok-session/test', requireTelegram, requireAdmin, async (_req, res) => {
-  const settings = store.settings.tiktok || {};
-  if (!settings.cookieCiphertext) return res.status(409).json({ error: 'أضف Cookies حساب TikTok أولًا.' });
-  try {
-    const cookieHeader = decryptSecret(settings.cookieCiphertext);
-    const result = await testTikTokSession(cookieHeader);
-    settings.connected = true;
-    settings.username = result.username;
-    settings.lastTestAt = nowIso();
-    store.settings.tiktok = settings;
-    persist();
-    res.json({ ok: true, tiktokSettings: tiktokSettingsForAdmin() });
-  } catch (_) {
-    settings.connected = false;
-    settings.username = '';
-    settings.lastTestAt = nowIso();
-    store.settings.tiktok = settings;
-    persist();
-    res.status(502).json({ error: 'فشل اختبار جلسة TikTok. تأكد أن Cookies كاملة وما زالت صالحة، ثم أعد المحاولة.' });
-  }
-});
-
-app.delete('/api/admin/tiktok-session', requireTelegram, requireAdmin, (_req, res) => {
-  store.settings.tiktok = {};
-  persist();
-  res.json({ ok: true, tiktokSettings: tiktokSettingsForAdmin() });
 });
 
 app.post('/api/admin/orders/:id/status', requireTelegram, requireAdmin, (req, res) => {
@@ -1902,6 +1812,22 @@ app.post('/api/admin/orders/:id/status', requireTelegram, requireAdmin, (req, re
   }
   persist();
   res.json({ ok: true, order: orderForClient(order) });
+});
+
+app.post('/api/admin/promotion-requests/:id/status', requireTelegram, requireAdmin, async (req, res) => {
+  const request = store.promotionRequests.find((item) => item.id === req.params.id);
+  if (!request) return res.status(404).json({ error: 'طلب التمويل غير موجود.' });
+  const status = cleanText(req.body && req.body.status, 20);
+  if (!['pending', 'reviewing', 'completed', 'rejected'].includes(status)) return res.status(400).json({ error: 'حالة طلب التمويل غير صالحة.' });
+  const previousStatus = request.status;
+  request.status = status;
+  request.updatedAt = nowIso();
+  try { await persist(); }
+  catch (_) {
+    request.status = previousStatus;
+    return res.status(503).json({ error: 'تعذر حفظ حالة طلب التمويل.' });
+  }
+  res.json({ ok: true, request });
 });
 
 app.post('/api/admin/points', requireTelegram, requireAdmin, (req, res) => {
@@ -2043,6 +1969,5 @@ module.exports = {
   HOME_SCREEN_TASK_ID,
   applyTelegramMembershipCompletion,
   normalizeTelegramChatId,
-  normalizeTikTokCookies,
   hasCompletedTask,
 };

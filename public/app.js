@@ -6,7 +6,7 @@
     ar: {
       brand_subtitle: 'منصة الخدمات الذكية', loading: 'نجهّز مساحتك…', nav_home: 'الرئيسية', nav_services: 'الخدمات', nav_tasks: 'المهام', nav_orders: 'طلباتي', nav_profile: 'حسابي', nav_admin: 'الإدارة',
       home_eyebrow: 'مساحتك الرقمية', welcome: 'أهلًا، {name}', home_desc: 'تابع رصيدك وطلباتك ومهامك من مكان واحد.', balance: 'رصيدك الحالي', points: 'نقطة', add_balance: 'شحن الرصيد', quick_stats: 'ملخص حسابك', orders: 'الطلبات', tasks: 'المهام', invites: 'الدعوات', completed: 'مكتمل', pending: 'قيد المراجعة', go_services: 'اطلب خدمة', all_services: 'عرض الخدمات', latest_order: 'آخر طلب', no_orders: 'ما عندك طلبات حتى الآن', explore_services: 'استعرض الخدمة المتاحة', available_service: 'الخدمة المتاحة الآن', featured: 'الخدمة المفعّلة', other_services: 'خدمات أخرى', coming_soon: 'غير متاحة حاليًا', unavailable_desc: 'سيتم تفعيل خدمات أخرى لاحقًا من لوحة الإدارة.',
-      services_title: 'الخدمات', services_desc: 'الخدمة المتاحة حاليًا: إعجابات تعليقات تيك توك.', tik_comment_title: 'إعجابات على تعليقات تيك توك', provider_connected: 'إعدادات المزوّد مكتملة', provider_missing: 'بانتظار إعداد المزوّد', price_unset: 'لم يحدد السعر بعد', rate: 'لكل 1,000', service_unconfigured_note: 'يلزم على الإدارة ضبط السعر وربط المزوّد ومعرّف الخدمة قبل قبول الطلبات.', service_manual_note: 'الطلبات تصل إلى الإدارة للمراجعة؛ الإرسال الآلي للمزوّد غير مفعّل حتى اعتماد تفاصيل الربط.', order_now: 'إنشاء طلب', order_form: 'طلب جديد', target_link: 'رابط تعليق تيك توك', target_hint: 'ألصق رابط التعليق المحدد، وليس رابط الحساب فقط.', quantity: 'الكمية', expected_cost: 'التكلفة التقديرية', submit_order: 'إرسال الطلب', cancel: 'إلغاء', order_created: 'تم إرسال الطلب للإدارة للمراجعة.',
+
       tasks_title: 'المهام والمكافآت', tasks_desc: 'أكمل المهام وأرسل الإثبات لتحصل على النقاط بعد مراجعة الإدارة.', task_follow: 'متابعة قناة', task_social: 'مهمة تواصل اجتماعي', reward: 'المكافأة', open_task: 'فتح المهمة', proof: 'رابط أو وصف الإثبات', submit_proof: 'إرسال للمراجعة', task_pending: 'قيد مراجعة الإثبات', task_approved: 'تم اعتماد المهمة', task_rejected: 'لم تُعتمد — يمكنك إرسال إثبات جديد', no_tasks: 'لا توجد مهام متاحة الآن', task_sent: 'وصل إثبات المهمة للإدارة.',
       orders_title: 'طلباتي', orders_desc: 'سجل الطلبات وحالاتها الحالية.', order_num: 'طلب', order_service: 'الخدمة', qty: 'الكمية', target: 'الرابط', cost: 'التكلفة', status_pending: 'قيد المراجعة', status_processing: 'قيد التنفيذ', status_completed: 'مكتمل', status_rejected: 'مرفوض', rejected_refund: 'تمت إعادة النقاط إلى رصيدك.', no_orders_desc: 'ستظهر طلباتك هنا بعد إرسالها.',
       profile_title: 'ملفي الشخصي', profile_desc: 'بياناتك، إحصائياتك، رصيدك وسجلّك.', profile_data: 'الملف الشخصي', display_name: 'الاسم الظاهر', bio: 'نبذة مختصرة', optional: 'اختياري', telegram_user: 'اسم Telegram', save_profile: 'حفظ التعديلات', profile_saved: 'تم حفظ الملف الشخصي.', account_stats: 'إحصائيات الحساب', completed_orders: 'طلبات مكتملة', pending_orders: 'طلبات مفتوحة', approved_tasks: 'مهام معتمدة', points_earned: 'نقاط مكتسبة', referral_title: 'رابط الدعوة', referral_desc: 'شارك رابطك؛ تُسجل الإحالة عند فتح التطبيق عبر رابط البوت الداعم للإحالات.', copy_link: 'نسخ الرابط', copied: 'تم نسخ رابط الدعوة.', referral_count: 'دعوة', points_history: 'حركة الرصيد', no_points: 'لا توجد حركات رصيد بعد.',
@@ -17,7 +17,7 @@
     en: {
       brand_subtitle: 'Your social growth workspace', loading: 'Preparing your workspace…', nav_home: 'Home', nav_services: 'Services', nav_tasks: 'Tasks', nav_orders: 'Orders', nav_profile: 'Profile', nav_admin: 'Admin',
       home_eyebrow: 'Your digital workspace', welcome: 'Welcome, {name}', home_desc: 'Track your balance, orders, and tasks in one place.', balance: 'Available balance', points: 'points', add_balance: 'Top up', quick_stats: 'Account overview', orders: 'Orders', tasks: 'Tasks', invites: 'Invites', completed: 'Completed', pending: 'In review', go_services: 'Place an order', all_services: 'View services', latest_order: 'Latest order', no_orders: 'No orders yet', explore_services: 'Browse the available service', available_service: 'Available service', featured: 'Active service', other_services: 'Other services', coming_soon: 'Currently unavailable', unavailable_desc: 'More services can be enabled later from the admin panel.',
-      services_title: 'Services', services_desc: 'Currently available: likes on TikTok comments.', tik_comment_title: 'TikTok comment likes', provider_connected: 'Provider settings complete', provider_missing: 'Provider setup required', price_unset: 'Price not set', rate: 'per 1,000', service_unconfigured_note: 'An admin must set the price, provider, and service ID before orders can be accepted.', service_manual_note: 'Orders are reviewed by the admin; automatic provider submission is not enabled until the provider API details are confirmed.', order_now: 'Create order', order_form: 'New order', target_link: 'TikTok comment URL', target_hint: 'Paste the specific comment link, not only the profile URL.', quantity: 'Quantity', expected_cost: 'Estimated cost', submit_order: 'Submit order', cancel: 'Cancel', order_created: 'Order submitted for admin review.',
+
       tasks_title: 'Tasks & rewards', tasks_desc: 'Complete tasks and submit proof to earn points after admin review.', task_follow: 'Follow a channel', task_social: 'Social account task', reward: 'Reward', open_task: 'Open task', proof: 'Proof URL or description', submit_proof: 'Submit for review', task_pending: 'Proof is under review', task_approved: 'Task approved', task_rejected: 'Not approved — you can resubmit proof', no_tasks: 'No tasks are available right now', task_sent: 'Task proof sent to the admin.',
       orders_title: 'My orders', orders_desc: 'Review your order history and current status.', order_num: 'Order', order_service: 'Service', qty: 'Quantity', target: 'Link', cost: 'Cost', status_pending: 'In review', status_processing: 'Processing', status_completed: 'Completed', status_rejected: 'Rejected', rejected_refund: 'Points were returned to your balance.', no_orders_desc: 'Orders will appear here after you submit one.',
       profile_title: 'My profile', profile_desc: 'Your details, statistics, balance, and activity.', profile_data: 'Profile details', display_name: 'Display name', bio: 'Short bio', optional: 'Optional', telegram_user: 'Telegram username', save_profile: 'Save changes', profile_saved: 'Profile saved.', account_stats: 'Account statistics', completed_orders: 'Completed orders', pending_orders: 'Open orders', approved_tasks: 'Approved tasks', points_earned: 'Points earned', referral_title: 'Invite link', referral_desc: 'Share your link. Referral attribution requires the bot to pass the referral parameter into the Mini App.', copy_link: 'Copy link', copied: 'Invite link copied.', referral_count: 'invites', points_history: 'Balance activity', no_points: 'No balance activity yet.',
@@ -36,7 +36,6 @@
     admin_points_per_star: 'نقاط الشحن المخصص لكل نجمة', save_topup_settings: 'حفظ معدل التحويل', topup_settings_saved: 'تم حفظ معدل التحويل.',
     storage_warning: 'حفظ الرصيد والطلبات يتم في Firestore. لم تُفعّل نسخ احتياطية مجدولة؛ تجنب حذف البيانات يدويًا.',
     stars_webhook_warning: 'لا تُفعّل الشحن قبل ضبط Webhook البوت والتحقق من pre_checkout_query وsuccessful_payment ومفتاح TELEGRAM_WEBHOOK_SECRET.',
-    tiktok_session_title: 'جلسة حساب TikTok', tiktok_session_desc: 'ألصق Cookies كاملة بصيغة Cookie header أو JSON export؛ تُشفّر على الخادم ولا تُعرض مرة أخرى. يلزم وجود sessionid ضمنها.', tiktok_cookies: 'Cookies كاملة لحساب TikTok', tiktok_cookie_placeholder: 'sessionid=…; sessionid_ss=…; msToken=…', tiktok_save_session: 'حفظ Cookies مشفّرة', tiktok_test_session: 'اختبار الجلسة', tiktok_clear_session: 'حذف الجلسة', tiktok_not_configured: 'لم تُضف جلسة بعد.', tiktok_not_connected: 'الجلسة محفوظة لكن لم ينجح اختبار الاتصال بعد.', tiktok_connected: 'تم الاتصال بحساب TikTok @{username}.', tiktok_session_saved: 'حُفظت Cookies مشفّرة على الخادم.', tiktok_session_cleared: 'تم حذف Cookies من الإعدادات.', tiktok_test_ok: 'نجح اختبار جلسة TikTok.', tiktok_test_hint: 'هذا الاختبار يتأكد من أن الجلسة تصل إلى حساب TikTok؛ لا يفعّل وحده قراءة الرسائل أو فحص المتابعة.',
   });
   Object.assign(i18n.en, {
     topup_desc: 'Choose a ready-made package or enter your points amount. The Stars price is shown before Telegram purchase confirmation.',
@@ -47,9 +46,79 @@
     admin_points_per_star: 'Custom points per Star', save_topup_settings: 'Save conversion rate', topup_settings_saved: 'Conversion rate saved.',
     storage_warning: 'Balances and orders are stored in Firestore. Scheduled backups are not enabled; avoid deleting data manually.',
     stars_webhook_warning: 'Do not enable top-ups until the bot webhook and pre_checkout_query, successful_payment, and TELEGRAM_WEBHOOK_SECRET have been verified.',
-    tiktok_session_title: 'TikTok account session', tiktok_session_desc: 'Paste the full cookies as a Cookie header or JSON export. The server encrypts them and never returns them. The data must include sessionid.', tiktok_cookies: 'Full TikTok account cookies', tiktok_cookie_placeholder: 'sessionid=…; sessionid_ss=…; msToken=…', tiktok_save_session: 'Save encrypted cookies', tiktok_test_session: 'Test session', tiktok_clear_session: 'Remove session', tiktok_not_configured: 'No session has been added.', tiktok_not_connected: 'Session is saved, but the connection test has not succeeded.', tiktok_connected: 'Connected to TikTok account @{username}.', tiktok_session_saved: 'Cookies were encrypted and saved on the server.', tiktok_session_cleared: 'Cookies were removed from settings.', tiktok_test_ok: 'TikTok session test succeeded.', tiktok_test_hint: 'This test confirms that the session reaches a TikTok account; it does not itself enable message reading or follow checks.',
   });
-  const state = { initData: '', data: null, page: 'home', category: 'all', orderService: null, admin: null, adminTab: 'orders', language: 'ar', theme: 'light' };
+  Object.assign(i18n.ar, {
+    nav_promotion: 'تمويل', promotion_title: 'تمويل قنوات ومجموعات تيليجرام',
+    promotion_desc: 'ضع رابط القناة أو المجموعة فقط؛ نراجع الطلب ونوضح تفاصيل الحملة قبل البدء.',
+    promotion_eyebrow: 'TELEGRAM GROWTH', promotion_audience: 'هدف الحملة: الوصول إلى أعضاء عرب مهتمين عبر ترويج مناسب على تيليجرام.',
+    promotion_link_label: 'رابط القناة أو المجموعة', promotion_link_help: 'أدخل رابطًا عامًا أو رابط دعوة من t.me أو telegram.me.',
+    promotion_link_placeholder: 'https://t.me/YourChannel', promotion_submit: 'إرسال طلب التمويل',
+    promotion_not_live: 'هذا الطلب للمراجعة فقط؛ لا يبدأ تمويل تلقائي ولا يخصم رصيدًا في هذه النسخة.',
+    promotion_received: 'تم استلام طلبك للمراجعة.', promotion_history_title: 'طلباتك السابقة',
+    promotion_history_empty: 'طلبات التمويل التي ترسلها ستظهر هنا.', promotion_status_updated: 'تم تحديث حالة طلب التمويل.',
+    tab_promotion_requests: 'طلبات التمويل', promotion_admin_desc: 'طلبات الترويج عبر Telegram ومراجعتها.',
+    promotion_admin_empty: 'لا توجد طلبات تمويل بعد.', promotion_admin_status: 'حالة الطلب', promotion_admin_link: 'رابط القناة أو المجموعة',
+  });
+  Object.assign(i18n.en, {
+    nav_promotion: 'Promote', promotion_title: 'Promote a Telegram channel or group',
+    promotion_desc: 'Paste the channel or group link only. We review the request and share campaign details before anything starts.',
+    promotion_eyebrow: 'TELEGRAM GROWTH', promotion_audience: 'Campaign goal: reach interested Arabic-speaking members through suitable Telegram promotion.',
+    promotion_link_label: 'Channel or group link', promotion_link_help: 'Enter a public link or invite link from t.me or telegram.me.',
+    promotion_link_placeholder: 'https://t.me/YourChannel', promotion_submit: 'Submit promotion request',
+    promotion_not_live: 'This version only records a request for review. It does not start an automatic campaign or deduct balance.',
+    promotion_received: 'Your request was received for review.', promotion_history_title: 'Your requests',
+    promotion_history_empty: 'Your promotion requests will appear here.', promotion_status_updated: 'Promotion request status updated.',
+    tab_promotion_requests: 'Promotion requests', promotion_admin_desc: 'Telegram promotion requests awaiting review.',
+    promotion_admin_empty: 'No promotion requests yet.', promotion_admin_status: 'Request status', promotion_admin_link: 'Channel or group link',
+  });
+  Object.assign(i18n.ar, {
+    nav_services: 'تمويل', orders: 'طلبات التمويل', go_services: 'أرسل طلب تمويل', all_services: 'طلب تمويل',
+    latest_order: 'آخر طلب تمويل', no_orders: 'ما عندك طلبات تمويل حتى الآن', explore_services: 'ابدأ طلب التمويل',
+    services_title: 'تمويل قنوات ومجموعات تيليجرام',
+    services_desc: 'أرسل رابط القناة أو المجموعة فقط، وتابع حالة الطلب من هنا.',
+    orders_title: 'طلبات التمويل', orders_desc: 'تابع طلبات التمويل التي أرسلتها وحالتها.',
+    no_orders_desc: 'ستظهر طلبات التمويل هنا بعد إرسالها.',
+    tab_service: 'إعدادات التمويل', tab_promotion_settings: 'إعدادات التمويل',
+    tab_orders: 'طلبات التمويل', metric_orders: 'طلبات تمويل معلقة',
+    admin_desc: 'إدارة طلبات التمويل وإعدادات الحملة والمهام والأرصدة.',
+    service_settings: 'إعدادات حملة التمويل', service_name: 'عنوان صفحة التمويل',
+    service_description: 'وصف الحملة للمستخدمين', save_service: 'حفظ إعدادات التمويل',
+    service_saved: 'تم حفظ إعدادات التمويل.', promotion_settings_saved: 'تم حفظ إعدادات التمويل.',
+    promotion_enabled: 'استقبال طلبات التمويل', promotion_eyebrow_admin: 'العنوان الصغير أعلى صفحة التمويل',
+    promotion_audience_admin: 'وصف الجمهور المستهدف', promotion_network_admin: 'وصف قنوات وبوتات الترويج',
+    promotion_link_label_admin: 'تسمية حقل الرابط', promotion_link_help_admin: 'نص المساعدة لحقل الرابط',
+    promotion_link_placeholder_admin: 'النص الإرشادي داخل حقل الرابط', promotion_submit_admin: 'نص زر الإرسال',
+    promotion_notice_admin: 'تنبيه يظهر قبل إرسال الطلب', promotion_paused_admin: 'رسالة عند إيقاف استقبال الطلبات',
+    provider_section: 'إعدادات المزوّد القديمة', provider_setup: 'ربط المزوّد السابق (غير مرتبط بالتمويل)',
+    provider_not_live: 'إعدادات المزوّد محفوظة للتوافق مع الخدمة السابقة فقط؛ لا تُستخدم لإرسال طلبات التمويل ولا تُشغّل أي حملة.',
+    promotion_disabled: 'طلبات التمويل متوقفة مؤقتًا. يرجى المحاولة لاحقًا.',
+    promotion_history_title: 'طلبات التمويل السابقة',
+  });
+  Object.assign(i18n.en, {
+    nav_services: 'Promote', orders: 'Promotion requests', go_services: 'Request promotion',
+    all_services: 'Request promotion', latest_order: 'Latest promotion request',
+    no_orders: 'No promotion requests yet', explore_services: 'Start a promotion request',
+    services_title: 'Promote a Telegram channel or group',
+    services_desc: 'Paste the channel or group link only, then track your request here.',
+    orders_title: 'My promotion requests', orders_desc: 'Track requests you submitted and their status.',
+    no_orders_desc: 'Your promotion requests will appear here after submission.',
+    tab_service: 'Promotion settings', tab_promotion_settings: 'Promotion settings',
+    tab_orders: 'Promotion requests', metric_orders: 'Pending promotion requests',
+    admin_desc: 'Manage promotion requests, campaign settings, tasks, and balances.',
+    service_settings: 'Promotion campaign settings', service_name: 'Promotion page title',
+    service_description: 'Campaign description for users', save_service: 'Save promotion settings',
+    service_saved: 'Promotion settings saved.', promotion_settings_saved: 'Promotion settings saved.',
+    promotion_enabled: 'Accept promotion requests', promotion_eyebrow_admin: 'Small heading above the campaign',
+    promotion_audience_admin: 'Target audience description', promotion_network_admin: 'Promotion channels and bots description',
+    promotion_link_label_admin: 'Link field label', promotion_link_help_admin: 'Link field help text',
+    promotion_link_placeholder_admin: 'Text inside the link field', promotion_submit_admin: 'Submit button text',
+    promotion_notice_admin: 'Notice shown before submitting', promotion_paused_admin: 'Message shown when requests are paused',
+    provider_section: 'Legacy provider settings', provider_setup: 'Previous provider connection (not used for promotions)',
+    provider_not_live: 'These provider settings are retained for compatibility with the previous service only. They do not submit promotion requests or start campaigns.',
+    promotion_disabled: 'Promotion requests are temporarily paused. Please try again later.',
+    promotion_history_title: 'Previous promotion requests',
+  });
+  const state = { initData: '', data: null, page: 'promotion', admin: null, adminTab: 'promotion_requests', language: 'ar', theme: 'light' };
   Object.assign(i18n.ar, {
     tasks_desc: 'انضم إلى القناة أو المجموعة المطلوبة ثم تحقق من عضويتك تلقائيًا للحصول على النقاط.',
     task_membership: 'عضوية Telegram', join_task: 'انضم للقناة أو المجموعة', verify_membership: 'تحقق من الاشتراك',
@@ -202,6 +271,7 @@
     plus: '<path d="M12 5v14M5 12h14"/>',
     check: '<path d="m5 12 4 4L19 6"/>',
     star: '<path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3Z"/>',
+    telegram: '<path d="m3 11 18-8-6.5 18-3.2-7.3L3 11Z"/><path d="m11.3 13.7 4.1-4.1"/>',
   };
   function icon(name) {
     return `<svg class="icon ${name === 'arrow' ? 'icon-arrow' : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${iconPaths[name] || iconPaths.spark}</svg>`;
@@ -267,102 +337,77 @@
     setAvatar();
     applyPreferences();
     if (state.page === 'home') renderHome();
-    else if (state.page === 'services') renderServices();
+    else if (state.page === 'services') renderPromotion();
+    else if (state.page === 'promotion') renderPromotion();
     else if (state.page === 'tasks') renderTasks();
     else if (state.page === 'orders') renderOrders();
     else if (state.page === 'profile') renderProfile();
     else if (state.page === 'admin' && state.data.isAdmin) renderAdmin();
-    else { state.page = 'home'; renderHome(); }
-  }
-  function orderCard(order, admin = false) {
-    return `<article class="order-card">
-      <div class="order-card-head"><span class="order-number">${escapeHTML(t('order_num'))} #${escapeHTML(String(order.id).slice(-8).toUpperCase())}</span><span class="status-badge status-${escapeHTML(order.status)}">${escapeHTML(statusLabel(order.status))}</span></div>
-      <div class="order-details"><span>${escapeHTML(order.serviceName || t('tik_comment_title'))}</span><span>${escapeHTML(t('qty'))}: ${num(order.quantity)}</span></div>
-      ${admin ? `<div class="order-user">${escapeHTML(order.displayName || order.userId)} · ID ${escapeHTML(order.userId)}</div>` : ''}
-      <div class="order-target"><span>${escapeHTML(t('target'))}</span><a href="${escapeHTML(order.target)}" target="_blank" rel="noopener noreferrer">${escapeHTML(order.target)}</a></div>
-      <div class="order-footer"><span>${escapeHTML(t('cost'))}: <b>${num(order.costPoints)} ${escapeHTML(t('points'))}</b></span><time>${escapeHTML(formatDate(order.createdAt))}</time></div>
-      ${admin ? `<label class="admin-select-label">${escapeHTML(t('change_status'))}<select data-order-status="${escapeHTML(order.id)}"><option value="pending" ${order.status === 'pending' ? 'selected' : ''}>${escapeHTML(t('status_pending'))}</option><option value="processing" ${order.status === 'processing' ? 'selected' : ''}>${escapeHTML(t('status_processing'))}</option><option value="completed" ${order.status === 'completed' ? 'selected' : ''}>${escapeHTML(t('status_completed'))}</option><option value="rejected" ${order.status === 'rejected' ? 'selected' : ''}>${escapeHTML(t('status_rejected'))}</option></select></label>` : ''}
-      ${order.refundedAt ? `<div class="refund-note">${escapeHTML(t('rejected_refund'))}</div>` : ''}
-    </article>`;
+    else { state.page = 'promotion'; renderPromotion(); }
   }
   function statCard(label, value, iconName, accent = '') {
     return `<div class="stat-card ${accent}"><span class="stat-icon">${icon(iconName)}</span><div><strong>${num(value)}</strong><small>${escapeHTML(label)}</small></div></div>`;
   }
-  function serviceCard(service, compact = false) {
-    const priced = Number(service.pricePointsPerThousand || 0) > 0;
-    return `<article class="service-card ${compact ? 'compact-card' : ''}">
-      <div class="service-icon">${icon('heart')}</div>
-      <div class="service-info"><div class="service-heading"><strong>${escapeHTML(service.name)}</strong><span class="tag">TikTok</span></div>
-        <p>${escapeHTML(service.description || t('tik_comment_title'))}</p>
-        <div class="service-meta"><span class="service-state waiting">${escapeHTML(service.configured ? lang('إعدادات الربط محفوظة — الإرسال الآلي غير مفعّل', 'Settings saved — automatic submission is disabled') : t('provider_missing'))}</span>${priced ? `<span>${num(service.pricePointsPerThousand)} ${escapeHTML(t('points'))} / 1,000</span>` : `<span class="price-unset">${escapeHTML(t('price_unset'))}</span>`}</div>
-      </div>
-      <button class="arrow-button" data-order-service="${escapeHTML(service.id)}" ${!priced ? 'disabled' : ''} aria-label="${escapeHTML(t('order_now'))}">${icon('arrow')}</button>
-    </article>`;
-  }
   function renderHome() {
     const person = state.data.me;
     const stats = person.stats || {};
-    const latest = state.data.orders[0];
-    const rewardPreview = state.data.tgAccountSale?.defaultRewardPoints || 300;
+    const requests = state.data.promotionRequests || [];
+    const latest = requests[0];
+    const promotion = state.data.promotionSettings || {};
     pageContent.innerHTML = `
       <section class="hero-card">
         <div class="hero-glow glow-one"></div><div class="hero-glow glow-two"></div>
         <div class="hero-layout">
           <div class="hero-copy">
             <div class="hero-top"><span class="eyebrow">${escapeHTML(t('home_eyebrow'))}</span><h1>${escapeHTML(lang('أهلًا،', 'Welcome,'))} <span class="hero-name">${escapeHTML(person.displayName)}</span></h1><p>${escapeHTML(t('home_desc'))}</p></div>
-            <div class="hero-meta"><span><i></i>${escapeHTML(lang('حسابك وطلباتك ومهامك في مكان واحد', 'Your account, orders, and tasks in one place'))}</span></div>
+            <div class="hero-meta"><span><i></i>${escapeHTML(lang('تمويل قنوات ومجموعات تيليجرام — أرسل الرابط فقط', 'Promote Telegram channels and groups — just submit the link'))}</span></div>
             <div class="balance-card"><div><span>${escapeHTML(t('balance'))}</span><strong>${num(person.points)} <small>${escapeHTML(t('points'))}</small></strong></div><button class="balance-action" data-go="profile">${icon('plus')} <span>${escapeHTML(t('add_balance'))}</span></button></div>
           </div>
           <div class="hero-visual" aria-hidden="true"><span class="hero-orbit"></span><span class="hero-orbit second"></span><span class="hero-planet">W</span><i class="hero-satellite"></i><span class="hero-visual-label">SMM · WAHM</span></div>
         </div>
       </section>
       <section class="section-block"><div class="section-heading"><div><span class="eyebrow">${escapeHTML(t('quick_stats'))}</span><h2>${escapeHTML(t('quick_stats'))}</h2></div><button class="text-button" data-go="profile">${escapeHTML(t('profile_title'))}${icon('arrow')}</button></div>
-        <div class="stats-grid">${statCard(t('orders'), stats.totalOrders, 'orders')}${statCard(t('tasks'), stats.approvedTasks, 'tasks', 'mint')}${statCard(t('invites'), stats.referrals, 'referral', 'violet')}</div>
+        <div class="stats-grid">${statCard(t('orders'), requests.length, 'telegram')}${statCard(t('tasks'), stats.approvedTasks, 'tasks', 'mint')}${statCard(t('invites'), stats.referrals, 'referral', 'violet')}</div>
       </section>
-      <section class="section-block">
-        <article class="service-card" style="cursor:pointer;border:2px solid #0088cc;" data-go="services">
-          <div class="service-icon" style="background:linear-gradient(135deg,#0088cc,#00aaff);color:#fff;">📱</div>
-          <div class="service-info">
-            <div class="service-heading"><strong>${escapeHTML(t('tg_sell_title'))}</strong><span class="tag">+${num(rewardPreview)} ${escapeHTML(t('points'))}</span></div>
-            <p>${escapeHTML(t('tg_sell_note_2'))}</p>
-          </div>
-          <button class="arrow-button" type="button" data-go="services" aria-label="${escapeHTML(t('tg_sell_title'))}">${icon('arrow')}</button>
-        </article>
-      </section>
-      <div class="home-grid">
-        <section class="section-block"><div class="section-heading"><div><span class="eyebrow">${escapeHTML(t('available_service'))}</span><h2>${escapeHTML(t('tik_comment_title'))}</h2></div><button class="text-button" data-go="services">${escapeHTML(t('all_services'))}${icon('arrow')}</button></div>
-          ${state.data.services.length ? `<div class="service-list">${state.data.services.map((service) => serviceCard(service, true)).join('')}</div>` : `<div class="empty-card"><span class="empty-icon">${icon('spark')}</span><strong>${escapeHTML(t('coming_soon'))}</strong><p>${escapeHTML(t('unavailable_desc'))}</p></div>`}
-        </section>
-        <section class="section-block"><div class="section-heading"><div><span class="eyebrow">${escapeHTML(t('latest_order'))}</span><h2>${escapeHTML(t('orders'))}</h2></div><button class="text-button" data-go="orders">${escapeHTML(t('orders_title'))}${icon('arrow')}</button></div>
-          ${latest ? orderCard(latest) : `<div class="empty-card slim"><p>${escapeHTML(t('no_orders'))}</p><button class="primary-button compact" data-go="services">${escapeHTML(t('explore_services'))}${icon('arrow')}</button></div>`}
-        </section>
-      </div>`;
+      <section class="promotion-hero"><div class="promotion-hero-copy"><span class="eyebrow">${escapeHTML(promotion.eyebrow || t('promotion_eyebrow'))}</span><h1>${escapeHTML(promotion.title || t('promotion_title'))}</h1><p>${escapeHTML(promotion.description || t('promotion_desc'))}</p><div class="promotion-audience"><span class="promotion-signal" aria-hidden="true"></span>${escapeHTML(promotion.audienceText || t('promotion_audience'))}</div><button class="primary-button compact" data-go="promotion">${escapeHTML(promotion.submitLabel || t('go_services'))}${icon('arrow')}</button></div><div class="promotion-hero-symbol" aria-hidden="true">${icon('telegram')}<span>Telegram</span></div></section>
+      <section class="section-block"><div class="section-heading"><div><span class="eyebrow">${escapeHTML(t('latest_order'))}</span><h2>${escapeHTML(t('orders'))}</h2></div><button class="text-button" data-go="orders">${escapeHTML(t('orders_title'))}${icon('arrow')}</button></div>
+        ${latest ? promotionRequestCard(latest) : `<div class="empty-card slim"><p>${escapeHTML(t('no_orders'))}</p><button class="primary-button compact" data-go="promotion">${escapeHTML(t('explore_services'))}${icon('arrow')}</button></div>`}
+      </section>`;
     bindPageActions();
   }
   function renderServices() {
-    const services = state.data.services;
-    const selected = state.orderService && services.find((item) => item.id === state.orderService);
-    pageContent.innerHTML = `<section class="page-heading"><span class="eyebrow">${escapeHTML(t('featured'))}</span><h1>${escapeHTML(t('services_title'))}</h1><p>${escapeHTML(t('services_desc'))}</p></section>
-      ${renderTgSellCard()}
-      ${selected ? orderForm(selected) : ''}
-      ${services.length ? `<div class="service-list">${services.map((service) => serviceCard(service)).join('')}</div>` : `<div class="empty-card"><span class="empty-icon">${icon('spark')}</span><strong>${escapeHTML(t('coming_soon'))}</strong><p>${escapeHTML(t('unavailable_desc'))}</p></div>`}
-      <section class="section-block unavailable-section"><div class="section-heading"><div><span class="eyebrow">${escapeHTML(t('other_services'))}</span><h2>${escapeHTML(t('coming_soon'))}</h2></div></div><div class="unavailable-card"><span class="unavailable-icon">${icon('spark')}</span><div><strong>${escapeHTML(t('coming_soon'))}</strong><p>${escapeHTML(t('unavailable_desc'))}</p></div><span class="soon-pill">${escapeHTML(t('coming_soon'))}</span></div></section>
-      <p class="fine-print">${escapeHTML(t('service_manual_note'))}</p>`;
+    renderPromotion();
+  }
+
+  function promotionStatusLabel(status) {
+    return ({ pending: t('status_pending'), reviewing: t('status_processing'), completed: t('status_completed'), rejected: t('status_rejected') })[status] || status;
+  }
+  function promotionRequestCard(request) {
+    const badgeStatus = request.status === 'reviewing' ? 'processing' : request.status;
+    return `<article class="promotion-request-card"><div class="order-card-head"><span class="order-number">#${escapeHTML(String(request.id).slice(-8).toUpperCase())}</span><span class="status-badge status-${escapeHTML(badgeStatus)}">${escapeHTML(promotionStatusLabel(request.status))}</span></div><div class="order-target"><span>${escapeHTML(t('promotion_admin_link'))}</span><a href="${escapeHTML(request.target)}" target="_blank" rel="noopener noreferrer">${escapeHTML(request.target)}</a></div><div class="order-footer"><time>${escapeHTML(formatDate(request.createdAt))}</time></div></article>`;
+  }
+  function renderPromotion() {
+    const requests = state.data.promotionRequests || [];
+    const promotion = state.data.promotionSettings || {};
+    const enabled = promotion.enabled !== false;
+    pageContent.innerHTML = `
+      <section class="promotion-hero"><div class="promotion-hero-copy"><span class="eyebrow">${escapeHTML(promotion.eyebrow || t('promotion_eyebrow'))}</span><h1>${escapeHTML(promotion.title || t('promotion_title'))}</h1><p>${escapeHTML(promotion.description || t('promotion_desc'))}</p><div class="promotion-audience"><span class="promotion-signal" aria-hidden="true"></span>${escapeHTML(promotion.audienceText || t('promotion_audience'))}</div><div class="promotion-audience">${escapeHTML(promotion.networkText || '')}</div></div><div class="promotion-hero-symbol" aria-hidden="true">${icon('telegram')}<span>Telegram</span></div></section>
+      ${enabled ? `<section class="form-card promotion-form-card"><div class="form-title"><div><span class="eyebrow">${escapeHTML(promotion.eyebrow || t('promotion_eyebrow'))}</span><h2>${escapeHTML(promotion.linkLabel || t('promotion_link_label'))}</h2></div><span class="promotion-step">01</span></div><form id="promotionRequestForm"><label>${escapeHTML(promotion.linkLabel || t('promotion_link_label'))}<input name="target" type="url" inputmode="url" autocomplete="url" maxlength="500" placeholder="${escapeHTML(promotion.linkPlaceholder || t('promotion_link_placeholder'))}" dir="ltr" required></label><small class="form-help">${escapeHTML(promotion.linkHelp || t('promotion_link_help'))}</small><button class="primary-button" type="submit">${escapeHTML(promotion.submitLabel || t('promotion_submit'))}${icon('arrow')}</button><div class="hint-box">${escapeHTML(promotion.notice || t('promotion_not_live'))}</div></form></section>` : `<section class="form-card promotion-form-card"><div class="hint-box warning-box">${escapeHTML(promotion.pausedText || t('promotion_disabled'))}</div></section>`}
+      <section class="section-block promotion-history"><div class="section-heading"><div><span class="eyebrow">${escapeHTML(promotion.eyebrow || t('promotion_eyebrow'))}</span><h2>${escapeHTML(t('promotion_history_title'))}</h2></div><span class="promotion-count">${num(requests.length)}</span></div>${requests.length ? `<div class="orders-list">${requests.map(promotionRequestCard).join('')}</div>` : `<div class="empty-card slim"><p>${escapeHTML(t('promotion_history_empty'))}</p></div>`}</section>
+      ${renderTgSellCard()}`;
+    const form = $('#promotionRequestForm');
+    form?.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const button = $('button[type="submit"]', form);
+      button.disabled = true;
+      try {
+        await api('/api/promotion-requests', { method: 'POST', body: JSON.stringify({ target: new FormData(form).get('target') }) });
+        await reloadData();
+        renderPromotion();
+        showToast(t('promotion_received'));
+      } catch (error) { showToast(error.message, true); button.disabled = false; }
+    });
     bindTgSellActions();
-    $$('[data-order-service]').forEach((button) => button.addEventListener('click', () => {
-      if (button.disabled) return;
-      state.orderService = button.dataset.orderService;
-      renderServices();
-      document.querySelector('.order-form')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }));
-    $('#closeOrder')?.addEventListener('click', () => { state.orderService = null; renderServices(); });
-    const form = $('#newOrderForm');
-    if (form) {
-      const quantity = $('[name="quantity"]', form);
-      quantity.addEventListener('input', () => updateEstimate(selected, quantity.value));
-      form.addEventListener('submit', submitOrder);
-    }
-    bindPageActions();
   }
 
   function renderTgSellCard() {
@@ -613,45 +658,10 @@
     });
   }
 
-  function updateEstimate(service, quantity) {
-    const amount = Number(quantity || 0);
-    const price = Number(service.pricePointsPerThousand || 0);
-    const estimate = price > 0 && amount > 0 ? Math.max(1, Math.ceil(amount * price / 1000)) : 0;
-    const target = $('#estimatedCost');
-    if (target) target.textContent = `${num(estimate)} ${t('points')}`;
-  }
-  function orderForm(service) {
-    const priced = Number(service.pricePointsPerThousand || 0) > 0;
-    const configured = Boolean(service.configured);
-    return `<section class="form-card order-form"><div class="form-title"><div><span class="eyebrow">${escapeHTML(t('order_form'))}</span><h2>${escapeHTML(service.name)}</h2></div><button type="button" class="close-button" id="closeOrder">×</button></div>
-      <p class="form-help">${escapeHTML(t('target_hint'))}</p>
-      ${!priced ? `<div class="hint-box warning-box">${escapeHTML(t('service_unconfigured_note'))}</div>` : ''}
-      ${priced && !configured ? `<div class="hint-box">${escapeHTML(t('service_manual_note'))}</div>` : ''}
-      <form id="newOrderForm"><input type="hidden" name="serviceId" value="${escapeHTML(service.id)}">
-        <label>${escapeHTML(t('target_link'))}<input name="target" required type="url" inputmode="url" placeholder="https://www.tiktok.com/…" dir="ltr"></label>
-        <label>${escapeHTML(t('quantity'))}<input name="quantity" required type="number" min="${Number(service.minQuantity)}" max="${Number(service.maxQuantity)}" value="${Math.max(1, Number(service.minQuantity))}" inputmode="numeric"></label>
-        <div class="estimate-row"><span>${escapeHTML(t('expected_cost'))}</span><strong id="estimatedCost">${num(priced ? Math.max(1, Math.ceil(Number(service.minQuantity) * Number(service.pricePointsPerThousand) / 1000)) : 0)} ${escapeHTML(t('points'))}</strong></div>
-        <button class="primary-button" type="submit" ${!priced ? 'disabled' : ''}>${escapeHTML(t('submit_order'))} ${icon('arrow')}</button>
-      </form></section>`;
-  }
-  async function submitOrder(event) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const button = $('button[type="submit"]', form);
-    button.disabled = true;
-    try {
-      const payload = Object.fromEntries(new FormData(form).entries());
-      payload.quantity = Number(payload.quantity);
-      await api('/api/orders', { method: 'POST', body: JSON.stringify(payload) });
-      state.orderService = null;
-      await reloadData();
-      setNav('orders'); render(); showToast(t('order_created'));
-    } catch (error) { showToast(error.message, true); button.disabled = false; }
-  }
   function renderOrders() {
-    const orders = state.data.orders || [];
+    const orders = state.data.promotionRequests || [];
     pageContent.innerHTML = `<section class="page-heading"><span class="eyebrow">${escapeHTML(t('orders'))}</span><h1>${escapeHTML(t('orders_title'))}</h1><p>${escapeHTML(t('orders_desc'))}</p></section>
-      ${orders.length ? `<div class="orders-list">${orders.map((order) => orderCard(order)).join('')}</div>` : `<div class="empty-card"><span class="empty-icon">${icon('orders')}</span><strong>${escapeHTML(t('no_orders'))}</strong><p>${escapeHTML(t('no_orders_desc'))}</p><button class="primary-button compact" data-go="services">${escapeHTML(t('explore_services'))}</button></div>`}`;
+      ${orders.length ? `<div class="orders-list">${orders.map(promotionRequestCard).join('')}</div>` : `<div class="empty-card"><span class="empty-icon">${icon('orders')}</span><strong>${escapeHTML(t('no_orders'))}</strong><p>${escapeHTML(t('no_orders_desc'))}</p><button class="primary-button compact" data-go="promotion">${escapeHTML(t('explore_services'))}</button></div>`}`;
     bindPageActions();
   }
   function latestSubmission(taskId) {
@@ -772,8 +782,8 @@
   }
   function renderAdmin() {
     if (!state.admin) { loadAdmin().then(render); return; }
-    const tabs = [['orders', t('tab_orders')], ['tg_accounts', t('tab_tg_accounts')], ['service', t('tab_service')], ['tasks', t('tab_tasks')], ['settings', t('tab_settings')], ['points', t('tab_points')]];
-    pageContent.innerHTML = `${adminHeading()}<div class="admin-tabs">${tabs.map(([id, label]) => `<button data-admin-tab="${id}" class="${state.adminTab === id ? 'selected' : ''}">${escapeHTML(label)}</button>`).join('')}</div><div id="adminPanel">${state.adminTab === 'orders' ? adminOrdersPanel() : state.adminTab === 'tg_accounts' ? adminTgAccountsPanel() : state.adminTab === 'service' ? adminServicePanel() : state.adminTab === 'tasks' ? adminTasksPanel() : state.adminTab === 'settings' ? adminSettingsPanel() : adminPointsPanel()}</div>`;
+    const tabs = [['promotion_requests', t('tab_promotion_requests')], ['promotion_settings', t('tab_promotion_settings')], ['tg_accounts', t('tab_tg_accounts')], ['tasks', t('tab_tasks')], ['settings', t('tab_settings')], ['points', t('tab_points')]];
+    pageContent.innerHTML = `${adminHeading()}<div class="admin-tabs">${tabs.map(([id, label]) => `<button data-admin-tab="${id}" class="${state.adminTab === id ? 'selected' : ''}">${escapeHTML(label)}</button>`).join('')}</div><div id="adminPanel">${state.adminTab === 'promotion_requests' ? adminPromotionRequestsPanel() : state.adminTab === 'promotion_settings' ? adminPromotionSettingsPanel() : state.adminTab === 'tg_accounts' ? adminTgAccountsPanel() : state.adminTab === 'tasks' ? adminTasksPanel() : state.adminTab === 'settings' ? adminSettingsPanel() : adminPointsPanel()}</div>`;
     $$('[data-admin-tab]').forEach((button) => button.addEventListener('click', () => { state.adminTab = button.dataset.adminTab; renderAdmin(); }));
     bindAdminActions();
   }
@@ -813,22 +823,38 @@
           </article>`).join('')}</div>` : `<div class="empty-card slim"><p>${escapeHTML(t('empty'))}</p></div>`}
       </section>`;
   }
-  function adminOrdersPanel() {
-    const orders = state.admin.orders || [];
-    return `<section class="section-block admin-section"><div class="section-heading"><div><span class="eyebrow">${escapeHTML(t('orders'))}</span><h2>${escapeHTML(t('tab_orders'))} · ${num(orders.length)}</h2></div></div>${orders.length ? `<div class="orders-list">${orders.map((item) => orderCard(item, true)).join('')}</div>` : `<div class="empty-card slim"><p>${escapeHTML(t('empty'))}</p></div>`}</section>`;
+  function adminPromotionRequestsPanel() {
+    const requests = state.admin.promotionRequests || [];
+    const options = [
+      ['pending', t('status_pending')], ['reviewing', t('status_processing')],
+      ['completed', t('status_completed')], ['rejected', t('status_rejected')],
+    ];
+    return `<section class="section-block admin-section"><div class="section-heading"><div><span class="eyebrow">${escapeHTML(t('promotion_eyebrow'))}</span><h2>${escapeHTML(t('tab_promotion_requests'))} · ${num(requests.length)}</h2></div></div>${requests.length ? `<div class="orders-list">${requests.map((request) => {
+      const badgeStatus = request.status === 'reviewing' ? 'processing' : request.status;
+      return `<article class="order-card promotion-admin-card"><div class="order-card-head"><span class="order-number">#${escapeHTML(String(request.id).slice(-8).toUpperCase())}</span><span class="status-badge status-${escapeHTML(badgeStatus)}">${escapeHTML(promotionStatusLabel(request.status))}</span></div><div class="order-user">${escapeHTML(request.displayName || request.userId)}${request.username ? ` · @${escapeHTML(request.username)}` : ''} · ID ${escapeHTML(request.userId)}</div><div class="order-target"><span>${escapeHTML(t('promotion_admin_link'))}</span><a href="${escapeHTML(request.target)}" target="_blank" rel="noopener noreferrer">${escapeHTML(request.target)}</a></div><div class="order-footer"><time>${escapeHTML(formatDate(request.createdAt))}</time></div><label class="admin-select-label">${escapeHTML(t('promotion_admin_status'))}<select data-promotion-status="${escapeHTML(request.id)}">${options.map(([value, label]) => `<option value="${value}" ${request.status === value ? 'selected' : ''}>${escapeHTML(label)}</option>`).join('')}</select></label></article>`;
+    }).join('')}</div>` : `<div class="empty-card slim"><p>${escapeHTML(t('promotion_admin_empty'))}</p></div>`}</section>`;
   }
-  function adminServicePanel() {
-    const service = (state.admin.services || []).find((item) => item.id === 'tiktok_comment_likes');
-    if (!service) return `<div class="empty-card"><p>${escapeHTML(t('empty'))}</p></div>`;
-    return `<section class="form-card"><div class="form-title"><div><span class="eyebrow">${escapeHTML(t('featured'))}</span><h2>${escapeHTML(t('service_settings'))}</h2></div></div><form id="adminServiceForm" data-service-id="${escapeHTML(service.id)}">
-      <label>${escapeHTML(t('service_name'))}<input name="name" required maxlength="80" value="${escapeHTML(service.name)}"></label>
-      <label>${escapeHTML(t('service_description'))}<textarea name="description" maxlength="240" rows="2">${escapeHTML(service.description || '')}</textarea></label>
-      <label>${escapeHTML(t('provider_service_id'))}<input name="providerServiceId" maxlength="100" value="${escapeHTML(service.providerServiceId || '')}" dir="ltr"></label>
-      <label>${escapeHTML(t('price_1000'))}<input name="pricePointsPerThousand" type="number" min="0" max="1000000" step="1" required value="${Number(service.pricePointsPerThousand || 0)}"></label>
-      <div class="two-field-row"><label>${escapeHTML(t('min_quantity'))}<input name="minQuantity" type="number" min="1" max="1000000" required value="${Number(service.minQuantity || 1)}"></label><label>${escapeHTML(t('max_quantity'))}<input name="maxQuantity" type="number" min="1" max="1000000" required value="${Number(service.maxQuantity || 1000)}"></label></div>
-      <label class="switch-row"><span>${escapeHTML(t('enabled'))}</span><input type="checkbox" name="enabled" ${service.enabled ? 'checked' : ''}><i></i></label>
-      <button class="primary-button" type="submit">${escapeHTML(t('save_service'))}</button></form></section>
-      <div class="hint-box">${escapeHTML(t('service_unconfigured_note'))}</div><p class="fine-print">${escapeHTML(t('service_manual_note'))}</p>`;
+
+  function adminPromotionSettingsPanel() {
+    const settings = state.admin.promotionSettings || state.data.promotionSettings || {};
+    return `<section class="form-card"><div class="form-title"><div><span class="eyebrow">${escapeHTML(t('promotion_eyebrow'))}</span><h2>${escapeHTML(t('service_settings'))}</h2></div></div>
+      <form id="adminPromotionSettingsForm">
+        <label class="switch-row"><span>${escapeHTML(t('promotion_enabled'))}</span><input type="checkbox" name="enabled" ${settings.enabled !== false ? 'checked' : ''}><i></i></label>
+        <label>${escapeHTML(t('promotion_eyebrow_admin'))}<input name="eyebrow" required maxlength="80" value="${escapeHTML(settings.eyebrow || t('promotion_eyebrow'))}"></label>
+        <label>${escapeHTML(t('service_name'))}<input name="title" required maxlength="100" value="${escapeHTML(settings.title || t('promotion_title'))}"></label>
+        <label>${escapeHTML(t('service_description'))}<textarea name="description" required maxlength="280" rows="3">${escapeHTML(settings.description || t('promotion_desc'))}</textarea></label>
+        <label>${escapeHTML(t('promotion_audience_admin'))}<textarea name="audienceText" required maxlength="240" rows="2">${escapeHTML(settings.audienceText || t('promotion_audience'))}</textarea></label>
+        <label>${escapeHTML(t('promotion_network_admin'))}<input name="networkText" required maxlength="180" value="${escapeHTML(settings.networkText || '')}"></label>
+        <label>${escapeHTML(t('promotion_link_label_admin'))}<input name="linkLabel" required maxlength="80" value="${escapeHTML(settings.linkLabel || t('promotion_link_label'))}"></label>
+        <label>${escapeHTML(t('promotion_link_help_admin'))}<textarea name="linkHelp" required maxlength="180" rows="2">${escapeHTML(settings.linkHelp || t('promotion_link_help'))}</textarea></label>
+        <label>${escapeHTML(t('promotion_link_placeholder_admin'))}<input name="linkPlaceholder" required maxlength="120" value="${escapeHTML(settings.linkPlaceholder || t('promotion_link_placeholder'))}"></label>
+        <label>${escapeHTML(t('promotion_submit_admin'))}<input name="submitLabel" required maxlength="80" value="${escapeHTML(settings.submitLabel || t('promotion_submit'))}"></label>
+        <label>${escapeHTML(t('promotion_notice_admin'))}<textarea name="notice" required maxlength="280" rows="2">${escapeHTML(settings.notice || t('promotion_not_live'))}</textarea></label>
+        <label>${escapeHTML(t('promotion_paused_admin'))}<textarea name="pausedText" required maxlength="240" rows="2">${escapeHTML(settings.pausedText || t('promotion_disabled'))}</textarea></label>
+        <button class="primary-button" type="submit">${escapeHTML(t('save_service'))}</button>
+      </form>
+      <div class="hint-box warning-box">${escapeHTML(t('promotion_not_live'))}</div>
+    </section>`;
   }
   function taskStatusLabel(status) {
     return status === 'pending' ? t('task_pending') : status === 'approved' ? t('task_approved') : t('task_rejected');
@@ -852,12 +878,10 @@
   }
   function adminSettingsPanel() {
     const provider = state.admin.providerSettings || {};
-    const tiktok = state.admin.tiktokSettings || {};
     const packages = state.admin.topupPackages || [];
     const topupConfig = state.admin.topupConfig || { customPointsPerStar: 10 };
     return `<section class="form-card"><div class="form-title"><div><span class="eyebrow">${escapeHTML(t('provider_section'))}</span><h2>${escapeHTML(t('provider_setup'))}</h2></div><span class="status-dot ${provider.keyConfigured ? 'ready' : ''}"></span></div>
       <p class="form-help">${escapeHTML(t('provider_not_live'))}</p><form id="providerForm"><label>${escapeHTML(t('provider_url'))}<input name="baseUrl" type="url" dir="ltr" placeholder="https://" value="${escapeHTML(provider.baseUrl || '')}"></label><label>${escapeHTML(t('provider_key'))}<input name="apiKey" type="password" autocomplete="new-password" placeholder="${escapeHTML(provider.keyConfigured ? t('keep_key') : '')}" ${provider.encryptionReady ? '' : 'disabled'}></label><div class="hint-box ${provider.encryptionReady ? '' : 'warning-box'}">${escapeHTML(provider.encryptionReady ? (provider.keyConfigured ? t('key_configured') : t('encryption_ready')) : t('encryption_missing'))}</div><button class="primary-button" type="submit">${escapeHTML(t('save_provider'))}</button></form></section>
-      <section class="form-card"><div class="form-title"><div><span class="eyebrow">TikTok</span><h2>${escapeHTML(t('tiktok_session_title'))}</h2></div><span class="status-dot ${tiktok.connected ? 'ready' : ''}"></span></div><p class="form-help">${escapeHTML(t('tiktok_session_desc'))}</p><form id="tiktokSessionForm"><label>${escapeHTML(t('tiktok_cookies'))}<textarea name="cookies" required maxlength="24000" rows="6" dir="ltr" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${escapeHTML(t('tiktok_cookie_placeholder'))}"></textarea></label><button class="primary-button" type="submit" ${tiktok.encryptionReady ? '' : 'disabled'}>${escapeHTML(t('tiktok_save_session'))}</button></form><div class="hint-box ${tiktok.connected ? '' : 'warning-box'}">${escapeHTML(tiktok.cookieConfigured ? (tiktok.connected ? t('tiktok_connected', { username: tiktok.username || 'TikTok' }) : t('tiktok_not_connected')) : t('tiktok_not_configured'))}</div><p class="fine-print">${escapeHTML(t('tiktok_test_hint'))}</p><div class="two-field-row"><button class="secondary-button" type="button" data-test-tiktok ${tiktok.cookieConfigured ? '' : 'disabled'}>${escapeHTML(t('tiktok_test_session'))}</button><button class="secondary-button" type="button" data-clear-tiktok ${tiktok.cookieConfigured ? '' : 'disabled'}>${escapeHTML(t('tiktok_clear_session'))}</button></div></section>
       <section class="form-card"><div class="form-title"><div><span class="eyebrow">${escapeHTML(t('topup_title'))}</span><h2>${escapeHTML(t('topup_packages'))}</h2></div></div><form id="adminTopupSettingsForm"><label>${escapeHTML(t('admin_points_per_star'))}<input name="customPointsPerStar" type="number" min="1" max="100000" step="1" value="${Number(topupConfig.customPointsPerStar)}" required></label><p class="form-help">${escapeHTML(t('custom_min', { min: num(10) }))}</p><button class="primary-button" type="submit">${escapeHTML(t('save_topup_settings'))}</button></form><form id="adminPackageForm" class="package-form"><label>${escapeHTML(t('package_name'))}<input name="title" required maxlength="32" placeholder="${escapeHTML(t('package_title'))}"></label><div class="two-field-row"><label>${escapeHTML(t('package_stars'))}<input name="stars" required type="number" min="1" max="100000"></label><label>${escapeHTML(t('package_points_admin'))}<input name="points" required type="number" min="1" max="10000000"></label></div><button class="primary-button" type="submit">${escapeHTML(t('add_package'))}</button></form>
       ${packages.length ? `<div class="admin-package-list">${packages.map((item) => `<form class="admin-package-row" data-edit-package="${escapeHTML(item.id)}"><label><span>${escapeHTML(t('package_name'))}</span><input name="title" value="${escapeHTML(item.title)}" maxlength="32" required></label><label><span>${escapeHTML(t('package_stars'))}</span><input name="stars" type="number" min="1" value="${Number(item.stars)}" required></label><label><span>${escapeHTML(t('package_points_admin'))}</span><input name="points" type="number" min="1" value="${Number(item.points)}" required></label><label class="switch-row"><span>${escapeHTML(t('enabled'))}</span><input type="checkbox" name="enabled" ${item.enabled ? 'checked' : ''}><i></i></label><button class="secondary-button" type="submit">${escapeHTML(t('save_task'))}</button></form>`).join('')}</div>` : ''}</section>
       <div class="hint-box warning-box">${escapeHTML(t('stars_webhook_warning'))}</div><div class="hint-box warning-box">${escapeHTML(t('storage_warning'))}</div>`;
@@ -872,35 +896,33 @@
       try { await api(`/api/admin/orders/${encodeURIComponent(select.dataset.orderStatus)}/status`, { method: 'POST', body: JSON.stringify({ status: select.value }) }); await refreshAdmin(); renderAdmin(); showToast(t('change_status')); }
       catch (error) { showToast(error.message, true); }
     }));
-    const serviceForm = $('#adminServiceForm');
-    if (serviceForm) serviceForm.addEventListener('submit', async (event) => {
-      event.preventDefault(); const button = $('button[type="submit"]', serviceForm); button.disabled = true;
-      const formData = Object.fromEntries(new FormData(serviceForm).entries());
-      formData.enabled = $('[name="enabled"]', serviceForm).checked;
-      formData.pricePointsPerThousand = Number(formData.pricePointsPerThousand); formData.minQuantity = Number(formData.minQuantity); formData.maxQuantity = Number(formData.maxQuantity);
-      try { await api(`/api/admin/services/${encodeURIComponent(serviceForm.dataset.serviceId)}`, { method: 'PUT', body: JSON.stringify(formData) }); await refreshAdmin(); renderAdmin(); showToast(t('service_saved')); }
-      catch (error) { showToast(error.message, true); button.disabled = false; }
+    $$('[data-promotion-status]').forEach((select) => select.addEventListener('change', async () => {
+      select.disabled = true;
+      try {
+        await api(`/api/admin/promotion-requests/${encodeURIComponent(select.dataset.promotionStatus)}/status`, { method: 'POST', body: JSON.stringify({ status: select.value }) });
+        await refreshAdmin();
+        renderAdmin();
+        showToast(t('promotion_status_updated'));
+      } catch (error) {
+        showToast(error.message, true);
+        try { await refreshAdmin(); renderAdmin(); } catch (_) { select.disabled = false; }
+      }
+    }));
+    const promotionSettingsForm = $('#adminPromotionSettingsForm');
+    if (promotionSettingsForm) promotionSettingsForm.addEventListener('submit', async (event) => {
+      event.preventDefault(); const button = $('button[type="submit"]', promotionSettingsForm); button.disabled = true;
+      const payload = Object.fromEntries(new FormData(promotionSettingsForm).entries());
+      payload.enabled = $('[name="enabled"]', promotionSettingsForm).checked;
+      try {
+        const result = await api('/api/admin/promotion-settings', { method: 'PUT', body: JSON.stringify(payload) });
+        state.data.promotionSettings = result.promotionSettings;
+        await refreshAdmin(); renderAdmin(); showToast(t('promotion_settings_saved'));
+      } catch (error) { showToast(error.message, true); button.disabled = false; }
     });
     const providerForm = $('#providerForm');
     if (providerForm) providerForm.addEventListener('submit', async (event) => {
       event.preventDefault(); const button = $('button[type="submit"]', providerForm); button.disabled = true;
       try { await api('/api/admin/provider', { method: 'POST', body: JSON.stringify(Object.fromEntries(new FormData(providerForm).entries())) }); await refreshAdmin(); renderAdmin(); showToast(t('key_saved')); }
-      catch (error) { showToast(error.message, true); button.disabled = false; }
-    });
-    const tiktokSessionForm = $('#tiktokSessionForm');
-    if (tiktokSessionForm) tiktokSessionForm.addEventListener('submit', async (event) => {
-      event.preventDefault(); const button = $('button[type="submit"]', tiktokSessionForm); button.disabled = true;
-      try { await api('/api/admin/tiktok-session', { method: 'POST', body: JSON.stringify(Object.fromEntries(new FormData(tiktokSessionForm).entries())) }); await refreshAdmin(); renderAdmin(); showToast(t('tiktok_session_saved')); }
-      catch (error) { showToast(error.message, true); button.disabled = false; }
-    });
-    $('[data-test-tiktok]')?.addEventListener('click', async (event) => {
-      const button = event.currentTarget; button.disabled = true;
-      try { await api('/api/admin/tiktok-session/test', { method: 'POST', body: '{}' }); await refreshAdmin(); renderAdmin(); showToast(t('tiktok_test_ok')); }
-      catch (error) { showToast(error.message, true); button.disabled = false; }
-    });
-    $('[data-clear-tiktok]')?.addEventListener('click', async (event) => {
-      const button = event.currentTarget; button.disabled = true;
-      try { await api('/api/admin/tiktok-session', { method: 'DELETE', body: '{}' }); await refreshAdmin(); renderAdmin(); showToast(t('tiktok_session_cleared')); }
       catch (error) { showToast(error.message, true); button.disabled = false; }
     });
     const topupSettingsForm = $('#adminTopupSettingsForm');

@@ -5,7 +5,7 @@ const path = require('node:path');
 
 const COLLECTIONS = [
   'users', 'orders', 'pointsLedger', 'tasks', 'taskSubmissions',
-  'homeScreenCompletions', 'taskCompletions', 'topupPackages', 'topups', 'services', 'settings',
+  'homeScreenCompletions', 'taskCompletions', 'topupPackages', 'topups', 'services', 'promotionRequests', 'settings',
 ];
 const PERMANENT_COLLECTIONS = new Set(['homeScreenCompletions', 'taskCompletions']);
 const META_COLLECTION = '_persistence';
@@ -15,8 +15,24 @@ const IDEMPOTENCY_COLLECTION = '_idempotency';
 function emptyState() {
   return {
     version: 2, users: {}, orders: [], pointsLedger: [], tasks: [],
-    taskSubmissions: [], homeScreenCompletions: [], taskCompletions: [], topupPackages: [], topups: [], services: [],
-    settings: { provider: {}, tiktok: {}, topupConfig: { customPointsPerStar: 10 } },
+    taskSubmissions: [], homeScreenCompletions: [], taskCompletions: [], topupPackages: [], topups: [], services: [], promotionRequests: [],
+    settings: {
+      provider: {}, tiktok: {}, topupConfig: { customPointsPerStar: 10 },
+      promotion: {
+        enabled: true,
+        eyebrow: 'ترويج تيليجرام',
+        title: 'تمويل قنوات ومجموعات تيليجرام',
+        description: 'أرسل رابط القناة أو المجموعة فقط؛ نراجع الطلب ونتواصل معك لتأكيد تفاصيل الحملة قبل التنفيذ.',
+        audienceText: 'هدف الحملة: الوصول إلى أعضاء عرب حقيقيين ومتفاعلين عبر ترويج مناسب على تيليجرام.',
+        networkText: 'يُحدَّد مزوّد وقنوات الترويج المناسبة بعد مراجعة الطلب.',
+        linkLabel: 'رابط القناة أو المجموعة',
+        linkHelp: 'أدخل رابطًا عامًا أو رابط دعوة من t.me أو telegram.me.',
+        linkPlaceholder: 'https://t.me/YourChannel',
+        submitLabel: 'إرسال طلب التمويل',
+        notice: 'الطلب للمراجعة فقط؛ لا يبدأ تنفيذ تلقائي ولا يُخصم رصيد في هذه النسخة.',
+        pausedText: 'طلبات التمويل متوقفة مؤقتًا. يرجى المحاولة لاحقًا.',
+      },
+    },
   };
 }
 
@@ -41,7 +57,13 @@ function idOf(collection, record) {
 
 function recordsFor(collection, state) {
   if (collection === 'users') return Object.values(state.users || {});
-  if (collection === 'settings') return [{ id: 'provider', ...(state.settings && state.settings.provider ? { provider: state.settings.provider } : {}), ...(state.settings && state.settings.tiktok ? { tiktok: state.settings.tiktok } : {}), ...(state.settings && state.settings.topupConfig ? { topupConfig: state.settings.topupConfig } : {}) }];
+  if (collection === 'settings') return [{
+    id: 'provider',
+    ...(state.settings && state.settings.provider ? { provider: state.settings.provider } : {}),
+    ...(state.settings && state.settings.tiktok ? { tiktok: state.settings.tiktok } : {}),
+    ...(state.settings && state.settings.topupConfig ? { topupConfig: state.settings.topupConfig } : {}),
+    ...(state.settings && state.settings.promotion ? { promotion: state.settings.promotion } : {}),
+  }];
   return Array.isArray(state[collection]) ? state[collection] : [];
 }
 
@@ -51,7 +73,14 @@ function normalizeState(raw) {
   for (const collection of COLLECTIONS.filter((name) => name !== 'users' && name !== 'settings')) {
     state[collection] = Array.isArray(state[collection]) ? state[collection] : [];
   }
-  state.settings = { ...(state.settings && typeof state.settings === 'object' ? state.settings : {}), provider: { ...(state.settings && state.settings.provider ? state.settings.provider : {}) }, tiktok: { ...(state.settings && state.settings.tiktok ? state.settings.tiktok : {}) }, topupConfig: { customPointsPerStar: 10, ...(state.settings && state.settings.topupConfig ? state.settings.topupConfig : {}) } };
+  const defaults = emptyState().settings;
+  state.settings = {
+    ...(state.settings && typeof state.settings === 'object' ? state.settings : {}),
+    provider: { ...(state.settings && state.settings.provider ? state.settings.provider : {}) },
+    tiktok: { ...(state.settings && state.settings.tiktok ? state.settings.tiktok : {}) },
+    topupConfig: { ...defaults.topupConfig, ...(state.settings && state.settings.topupConfig ? state.settings.topupConfig : {}) },
+    promotion: { ...defaults.promotion, ...(state.settings && state.settings.promotion ? state.settings.promotion : {}) },
+  };
   return state;
 }
 
@@ -86,10 +115,12 @@ function createFirestorePersistence({ firestore, env = process.env } = {}) {
     state.users = Object.fromEntries((snapshots.users || []).map((item) => [String(item.telegramId || item.id), item]));
     for (const name of COLLECTIONS.filter((item) => item !== 'users' && item !== 'settings')) state[name] = snapshots[name] || [];
     const provider = (snapshots.settings || []).find((item) => item.id === 'provider');
+    const defaults = emptyState().settings;
     state.settings = {
       provider: provider && provider.provider && typeof provider.provider === 'object' ? provider.provider : {},
       tiktok: provider && provider.tiktok && typeof provider.tiktok === 'object' ? provider.tiktok : {},
-      topupConfig: { customPointsPerStar: 10, ...(provider && provider.topupConfig && typeof provider.topupConfig === 'object' ? provider.topupConfig : {}) },
+      topupConfig: { ...defaults.topupConfig, ...(provider && provider.topupConfig && typeof provider.topupConfig === 'object' ? provider.topupConfig : {}) },
+      promotion: { ...defaults.promotion, ...(provider && provider.promotion && typeof provider.promotion === 'object' ? provider.promotion : {}) },
     };
     return state;
   }

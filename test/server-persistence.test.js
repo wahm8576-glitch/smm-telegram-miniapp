@@ -14,6 +14,7 @@ function stateWithExistingData() {
   const state = emptyState();
   state.users['42'] = { telegramId: '42', displayName: 'Existing', points: 17 };
   state.services.push({ id: 'existing-service', name: 'Existing service', enabled: false });
+  state.services.push({ id: 'legacy_service', name: 'Previous service', enabled: true, providerServiceId: 'legacy-id', pricePointsPerThousand: 15 });
   state.settings.provider = { baseUrl: 'https://provider.example', apiKeyCiphertext: 'ciphertext' };
   return state;
 }
@@ -30,7 +31,13 @@ test('startup loads existing Firestore state before adding defaults and committi
   assert.equal(loaded.users['42'].points, 17);
   assert.equal(loaded.settings.provider.apiKeyCiphertext, 'ciphertext');
   assert.ok(loaded.services.some((service) => service.id === 'existing-service'));
-  assert.ok(loaded.services.some((service) => service.id === 'tiktok_comment_likes'));
+  const legacyService = loaded.services.find((service) => service.id === 'legacy_service');
+  assert.ok(legacyService);
+  assert.equal(legacyService.enabled, false, 'previous service is disabled');
+  assert.equal(legacyService.providerServiceId, 'legacy-id', 'legacy provider configuration remains recoverable');
+  assert.equal(loaded.settings.promotion.enabled, true, 'promotion requests are enabled by default');
+  assert.match(loaded.settings.promotion.networkText, /يُحدَّد مزوّد/);
+  assert.match(loaded.settings.promotion.notice, /لا يبدأ تنفيذ تلقائي/);
   assert.equal(commits.length, 1);
 });
 
