@@ -145,14 +145,15 @@ function successfulReadHandler({ form }) {
 
 const orderRequest = { serviceId: APP_SERVICE_ID, target: 'https://t.me/samplechannel', quantity: 10 };
 
-test('successful submission saves provider order ID and live status without exposing provider fields to user', async (t) => {
+test('successful submission exposes provider status but hides the provider order ID from the user', async (t) => {
   const ctx = await context(t, successfulReadHandler);
   const result = await request(ctx, '/api/orders', { body: orderRequest });
   assert.equal(result.status, 201);
   assert.equal(result.body.ok, true);
   assert.equal(result.body.balance, 995);
   assert.equal(result.body.order.providerOrderId, undefined);
-  assert.equal(result.body.order.providerStatus, undefined);
+  assert.equal(result.body.order.providerTracking, true);
+  assert.equal(result.body.order.providerStatus, 'In progress');
   const saved = ctx.store.orders[0];
   assert.equal(saved.providerOrderId, '98765');
   assert.equal(saved.providerSubmissionState, 'submitted');
@@ -226,6 +227,15 @@ test('service mismatch disables auto-submit before any order or point deduction'
   assert.equal(ctx.calls.some((call) => call.action === 'add'), false);
 });
 
+test('saving provider settings without a visible URL field preserves the internal API endpoint', async (t) => {
+  const ctx = await context(t, () => { throw new Error('Saving settings must not call the provider.'); });
+  const result = await request(ctx, '/api/admin/provider', { userId: ADMIN_ID, body: { apiKey: '' } });
+  assert.equal(result.status, 200);
+  assert.equal(ctx.store.settings.provider.baseUrl, API_ENDPOINT);
+  assert.equal(ctx.store.settings.provider.autoSubmitEnabled, false);
+  assert.equal(ctx.calls.length, 0);
+});
+
 test('read-only admin verification enables auto-submit only for the configured live service', async (t) => {
   const ctx = await context(t, successfulReadHandler, { provider: { autoSubmitEnabled: false, verifiedService: null } });
   const result = await request(ctx, '/api/admin/provider/verify', { userId: ADMIN_ID });
@@ -264,6 +274,56 @@ test('admin status refresh uses the saved provider ID and persists the returned 
   assert.equal(ctx.store.orders[0].providerRemaining, '0');
   assert.equal(ctx.calls.length, 1);
   assert.equal(ctx.calls[0].form.get('order'), 'SAVED-98765');
+});
+
+test('automatic status refresh maps provider statuses case-insensitively using status-only requests', async (t) => {
+  const statuses = ['Pending', 'In progress', 'PROCESSING', 'Completed', 'cOmPlEtEd'];
+  const orders = statuses.map((providerStatus, index) => ({
+    id: `ord_status_${index}`, userId: USER_ID, serviceId: APP_SERVICE_ID, target: orderRequest.target, quantity: 10,
+    costPoints: 5, status: 'processing', providerOrderId: `PROVIDER-${index}`, providerSubmissionState: 'submitted', createdAt: new Date(Date.now() - index * 1000).toISOString(),
+  }));
+  const ctx = await context(t, ({ form }) => {
+    if (form.get('action') !== 'status') throw new Error(`Only status lookups are allowed, got ${form.get('action')}`);
+    const index = Number(form.get('order').split('-').at(-1));
+    return providerReply({ status: statuses[index], remains: '0' });
+  }, { provider: { autoSubmitEnabled: false, verifiedService: null }, orders });
+
+  const result = await request(ctx, '/api/admin/orders/refresh-status', { userId: ADMIN_ID });
+  assert.equal(result.status, 200);
+  assert.deepEqual(ctx.store.orders.map((order) => order.status), ['pending', 'processing', 'processing', 'completed', 'completed']);
+  assert.deepEqual(ctx.store.orders.map((order) => order.providerStatus), statuses);
+  assert.equal(ctx.calls.length, statuses.length);
+  assert.ok(ctx.calls.every((call) => call.action === 'status'));
+  assert.equal(ctx.calls.some((call) => call.action === 'add'), false);
+});
+
+test('user status refresh only returns that user’s tracked orders and blocks manual admin status edits', async (t) => {
+  const order = {
+    id: 'ord_user_tracking', userId: USER_ID, serviceId: APP_SERVICE_ID, target: orderRequest.target, quantity: 10,
+    costPoints: 5, status: 'pending', providerOrderId: 'PRIVATE-PROVIDER-ID', providerSubmissionState: 'submitted', createdAt: new Date().toISOString(),
+  };
+  const ctx = await context(t, ({ form }) => {
+    if (form.get('action') === 'status') return providerReply({ status: 'In Progress', charge: 'secret-charge', remains: '4' });
+    throw new Error(`Unexpected provider action: ${form.get('action')}`);
+  }, { provider: { autoSubmitEnabled: false, verifiedService: null }, orders: [order] });
+
+  const result = await request(ctx, '/api/orders/refresh-status');
+  assert.equal(result.status, 200);
+  assert.equal(result.body.orders.length, 1);
+  assert.equal(result.body.orders[0].id, order.id);
+  assert.equal(result.body.orders[0].providerTracking, true);
+  assert.equal(result.body.orders[0].providerStatus, 'In Progress');
+  assert.equal(result.body.orders[0].providerOrderId, undefined);
+  assert.equal(result.body.orders[0].providerCharge, undefined);
+  assert.equal(result.body.orders[0].status, 'processing');
+
+  const anotherUser = await request(ctx, '/api/orders/refresh-status', { userId: '99' });
+  assert.deepEqual(anotherUser.body.orders, []);
+  const manualEdit = await request(ctx, `/api/admin/orders/${order.id}/status`, { userId: ADMIN_ID, body: { status: 'completed' } });
+  assert.equal(manualEdit.status, 409);
+  assert.equal(ctx.store.orders[0].status, 'processing');
+  assert.equal(ctx.calls.length, 1);
+  assert.ok(ctx.calls.every((call) => call.action === 'status'));
 });
 
 test('concurrent HTTP retries with one idempotency key submit only one provider order', async (t) => {

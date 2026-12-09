@@ -205,6 +205,10 @@ const SUPPORTED_COUNTRIES = [
 // تخزين مؤقت في الذاكرة لعمليات تسجيل الدخول الجارية قبل اكتمالها
 const pendingTgLogins = new Map();
 const orderIdempotencyLocks = new Map();
+const providerStatusRefreshLocks = new Map();
+const providerStatusRefreshAttempts = new Map();
+const PROVIDER_STATUS_REFRESH_INTERVAL_MS = 60_000;
+const PROVIDER_STATUS_REFRESH_BATCH_SIZE = 5;
 
 const persistenceConfigurationError = productionConfigurationError(process.env);
 if (persistenceConfigurationError) throw persistenceConfigurationError;
@@ -1372,8 +1376,8 @@ function publicService(service) {
 }
 function orderForClient(order) {
   const service = store.services.find((item) => item.id === order.serviceId);
-  const { providerOrderId, providerStatus, providerStatusUpdatedAt, providerSubmissionState, providerError, providerCharge, providerStartCount, providerRemaining, providerCurrency, providerStatusCheckError, idempotencyKeyHash, idempotencyRequestHash, ...publicOrder } = order;
-  return { ...publicOrder, serviceName: service ? service.name : order.serviceName || 'خدمة محذوفة' };
+  const { providerOrderId, providerSubmissionState, providerError, providerCharge, providerStartCount, providerRemaining, providerCurrency, providerStatusCheckError, providerStatusCheckAttemptedAt, idempotencyKeyHash, idempotencyRequestHash, ...publicOrder } = order;
+  return { ...publicOrder, providerTracking: Boolean(providerOrderId), serviceName: service ? service.name : order.serviceName || 'خدمة محذوفة' };
 }
 function orderForAdmin(order) {
   const publicOrder = orderForClient(order);
@@ -1495,8 +1499,68 @@ function providerSettingsForAdmin() {
 }
 function providerClientFromSettings() {
   const provider = store.settings.provider || {};
-  if (!provider.apiKeyCiphertext) throw new ProviderApiError('مفتاح SmmNine غير محفوظ.', { kind: 'configuration' });
+  if (!provider.apiKeyCiphertext) throw new ProviderApiError('مفتاح وهم غير محفوظ.', { kind: 'configuration' });
   return createProviderClient({ baseUrl: provider.baseUrl, apiKey: decryptSecret(provider.apiKeyCiphertext) });
+}
+function internalStatusForProvider(value) {
+  const status = String(value || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  if (status === 'pending') return 'pending';
+  if (status === 'in progress' || status === 'processing') return 'processing';
+  if (status === 'completed') return 'completed';
+  return '';
+}
+function providerStatusAttemptTime(order) {
+  return providerStatusRefreshAttempts.get(String(order.id))
+    || Date.parse(order.providerStatusCheckAttemptedAt || order.providerStatusUpdatedAt || '')
+    || 0;
+}
+async function refreshProviderOrderStatus(order, { force = false } = {}) {
+  if (!order?.providerOrderId) return false;
+  if (!force && ['completed', 'rejected'].includes(order.status)) return false;
+  const existing = providerStatusRefreshLocks.get(String(order.id));
+  if (existing) return existing;
+  const lastAttempt = providerStatusAttemptTime(order);
+  if (!force && lastAttempt && Date.now() - lastAttempt < PROVIDER_STATUS_REFRESH_INTERVAL_MS) return false;
+
+  const operation = (async () => {
+    providerStatusRefreshAttempts.set(String(order.id), Date.now());
+    order.providerStatusCheckAttemptedAt = nowIso();
+    let providerStatus;
+    try { providerStatus = await providerClientFromSettings().getOrderStatus(order.providerOrderId); }
+    catch (_) {
+      order.providerStatusCheckError = 'تعذر تحديث الحالة حاليًا.';
+      order.updatedAt = nowIso();
+      try { await persist(); } catch (_) { /* keep the last known state */ }
+      return false;
+    }
+
+    order.providerStatus = providerStatus.status;
+    order.providerStatusUpdatedAt = nowIso();
+    order.providerCharge = providerStatus.charge;
+    order.providerStartCount = providerStatus.startCount;
+    order.providerRemaining = providerStatus.remains;
+    order.providerCurrency = providerStatus.currency;
+    order.providerStatusCheckError = '';
+    const mappedStatus = internalStatusForProvider(providerStatus.status);
+    if (mappedStatus && order.status !== 'completed' && !order.refundedAt) order.status = mappedStatus;
+    order.updatedAt = nowIso();
+    try { await persist(); }
+    catch (_) {
+      order.providerStatusCheckError = 'وصل تحديث الحالة لكن تعذر حفظه.';
+      return false;
+    }
+    return true;
+  })();
+  providerStatusRefreshLocks.set(String(order.id), operation);
+  try { return await operation; }
+  finally { if (providerStatusRefreshLocks.get(String(order.id)) === operation) providerStatusRefreshLocks.delete(String(order.id)); }
+}
+async function refreshProviderStatuses(orders) {
+  const due = orders.filter((order) => order.providerOrderId && !order.refundedAt && ['pending', 'processing'].includes(order.status))
+    .filter((order) => !providerStatusAttemptTime(order) || Date.now() - providerStatusAttemptTime(order) >= PROVIDER_STATUS_REFRESH_INTERVAL_MS)
+    .sort((a, b) => providerStatusAttemptTime(a) - providerStatusAttemptTime(b))
+    .slice(0, PROVIDER_STATUS_REFRESH_BATCH_SIZE);
+  await Promise.all(due.map((order) => refreshProviderOrderStatus(order)));
 }
 function providerServiceSnapshot(service) {
   return {
@@ -1513,13 +1577,13 @@ function providerSnapshotMatches(saved, current) {
 }
 async function checkLiveProviderConfiguration(service) {
   const provider = store.settings.provider || {};
-  if (!provider.autoSubmitEnabled || !provider.verifiedService) return { issues: ['لم يُعتمد فحص SmmNine بعد.'] };
+  if (!provider.autoSubmitEnabled || !provider.verifiedService) return { issues: ['لم يُعتمد فحص وهم بعد.'] };
   const client = providerClientFromSettings();
   const [services, balance] = await Promise.all([client.listServices(), client.getBalance()]);
   const currentRaw = services.find((item) => item.id === String(service.providerServiceId || '').trim());
   const current = currentRaw ? providerServiceSnapshot({ ...currentRaw, currency: currentRaw.currency || balance.currency }) : null;
   const issues = validateServiceConfiguration({ service, providerService: current, balance });
-  if (!providerSnapshotMatches(provider.verifiedService, current)) issues.push('تغيّرت بيانات الخدمة أو سعرها لدى SmmNine منذ آخر تحقق.');
+  if (!providerSnapshotMatches(provider.verifiedService, current)) issues.push('تغيّرت بيانات الخدمة أو سعرها لدى وهم منذ آخر تحقق.');
   if (Number(provider.verifiedService.pointsPerThousand) !== Number(service.pricePointsPerThousand)
       || Number(provider.verifiedService.appMin) !== Number(service.minQuantity)
       || Number(provider.verifiedService.appMax) !== Number(service.maxQuantity)) {
@@ -1640,6 +1704,15 @@ app.get('/api/bootstrap', requireTelegram, (req, res) => {
   });
 });
 
+app.post('/api/orders/refresh-status', requireTelegram, async (req, res) => {
+  const userId = String(req.telegramUser.id);
+  await refreshProviderStatuses(store.orders.filter((item) => item.userId === userId));
+  res.json({
+    orders: sortedNewest(store.orders.filter((item) => item.userId === userId), 200).map(orderForClient),
+    stats: userStats(userId),
+  });
+});
+
 app.put('/api/profile', requireTelegram, (req, res) => {
   const displayName = cleanText(req.body && req.body.displayName, 50);
   const bio = cleanText(req.body && req.body.bio, 140);
@@ -1679,7 +1752,7 @@ app.post('/api/orders', requireTelegram, async (req, res) => {
         return res.status(202).json({ ok: true, replayed: true, providerReceiptUnknown: true, order: orderForClient(previousOrder), balance });
       }
       if (previousOrder.providerSubmissionState === 'rejected') {
-        return res.status(502).json({ error: previousOrder.providerError || 'سبق رفض SmmNine هذا الطلب واستردت النقاط.', replayed: true, balance });
+        return res.status(502).json({ error: previousOrder.providerError || 'سبق رفض وهم هذا الطلب واستردت النقاط.', replayed: true, balance });
       }
       return res.status(200).json({ ok: true, replayed: true, order: orderForClient(previousOrder), balance });
     }
@@ -1688,7 +1761,7 @@ app.post('/api/orders', requireTelegram, async (req, res) => {
   if (provider.autoSubmitEnabled) {
     let liveCheck;
     try { liveCheck = await checkLiveProviderConfiguration(service); }
-    catch (_) { return res.status(503).json({ error: 'تعذر التحقق من خدمة SmmNine الآن؛ لم يُخصم رصيد ولم يُرسل الطلب.' }); }
+    catch (_) { return res.status(503).json({ error: 'تعذر التحقق من الخدمة الآن؛ لم يُخصم رصيد ولم يُرسل الطلب.' }); }
     if (liveCheck.issues.length) {
       provider.autoSubmitEnabled = false;
       provider.verifiedService = null;
@@ -1696,7 +1769,7 @@ app.post('/api/orders', requireTelegram, async (req, res) => {
       provider.lastVerifiedAt = nowIso();
       try { await persist(); }
       catch (_) { return res.status(503).json({ error: 'تعذر حفظ حالة عدم التطابق؛ لم يُخصم رصيد ولم يُرسل الطلب.' }); }
-      return res.status(409).json({ error: `أُوقف الإرسال الآلي بسبب عدم تطابق إعداد SmmNine: ${liveCheck.issues.join(' ')}` });
+      return res.status(409).json({ error: `أُوقف الإرسال الآلي بسبب عدم تطابق إعداد وهم: ${liveCheck.issues.join(' ')}` });
     }
   }
 
@@ -1714,7 +1787,7 @@ app.post('/api/orders', requireTelegram, async (req, res) => {
   store.orders.push(order);
   store.pointsLedger.push({ id: makeId('pts'), userId: req.telegramUser.id, amount: -costPoints, note: `حجز رصيد للطلب ${order.id.slice(-8).toUpperCase()}`, createdAt: nowIso(), adminId: 'order' });
   try { await persist(); }
-  catch (_) { return res.status(503).json({ error: 'تعذر حفظ الطلب ورصيدك بأمان؛ لم يُرسل الطلب إلى SmmNine.' }); }
+  catch (_) { return res.status(503).json({ error: 'تعذر حفظ الطلب ورصيدك بأمان؛ لم يُرسل الطلب إلى وهم.' }); }
 
   if (!provider.autoSubmitEnabled) return res.status(201).json({ ok: true, order: orderForClient(order), balance: user.points });
 
@@ -1729,13 +1802,13 @@ app.post('/api/orders', requireTelegram, async (req, res) => {
       order.refundedAt = nowIso();
       order.updatedAt = nowIso();
       user.points = Number(user.points || 0) + costPoints;
-      store.pointsLedger.push({ id: makeId('pts'), userId: req.telegramUser.id, amount: costPoints, note: `استرداد طلب رفضه SmmNine ${order.id.slice(-8).toUpperCase()}`, createdAt: nowIso(), adminId: 'smmnine' });
+      store.pointsLedger.push({ id: makeId('pts'), userId: req.telegramUser.id, amount: costPoints, note: `استرداد طلب رفضه وهم ${order.id.slice(-8).toUpperCase()}`, createdAt: nowIso(), adminId: 'wahm-provider' });
       try { await persist(); }
-      catch (_) { return res.status(503).json({ error: 'رفض SmmNine الطلب، لكن تعذر حفظ الاسترداد تلقائيًا؛ راجع الإدارة.' }); }
-      return res.status(502).json({ error: `رفض SmmNine الطلب؛ أُعيدت ${costPoints} نقطة إلى رصيدك. ${error.message}` });
+      catch (_) { return res.status(503).json({ error: 'رفض وهم الطلب، لكن تعذر حفظ الاسترداد تلقائيًا؛ راجع الإدارة.' }); }
+      return res.status(502).json({ error: `رفض وهم الطلب؛ أُعيدت ${costPoints} نقطة إلى رصيدك. ${error.message}` });
     }
     order.providerSubmissionState = 'unknown';
-    order.providerError = 'تعذر تأكيد استلام SmmNine للطلب؛ يلزم فحصه قبل أي إعادة إرسال.';
+    order.providerError = 'تعذر تأكيد استلام وهم للطلب؛ يلزم فحصه قبل أي إعادة إرسال.';
     order.updatedAt = nowIso();
     try { await persist(); } catch (_) { /* The pre-send order record remains the durable recovery point. */ }
     return res.status(202).json({ ok: true, providerReceiptUnknown: true, order: orderForClient(order), balance: user.points });
@@ -1746,24 +1819,9 @@ app.post('/api/orders', requireTelegram, async (req, res) => {
   order.status = 'processing';
   order.updatedAt = nowIso();
   try { await persist(); }
-  catch (_) { return res.status(503).json({ error: 'استلم SmmNine الطلب لكن تعذر حفظ معرّفه؛ لا تُعد إرساله وراجع الإدارة.' }); }
+  catch (_) { return res.status(503).json({ error: 'استلم وهم الطلب لكن تعذر حفظ معرّفه؛ لا تُعد إرساله وراجع الإدارة.' }); }
 
-  try {
-    const providerStatus = await providerClientFromSettings().getOrderStatus(order.providerOrderId);
-    order.providerStatus = providerStatus.status;
-    order.providerStatusUpdatedAt = nowIso();
-    order.providerCharge = providerStatus.charge;
-    order.providerStartCount = providerStatus.startCount;
-    order.providerRemaining = providerStatus.remains;
-    order.providerCurrency = providerStatus.currency;
-    order.providerStatusCheckError = '';
-    if (providerStatus.status.toLowerCase() === 'completed') order.status = 'completed';
-    order.updatedAt = nowIso();
-    await persist();
-  } catch (_) {
-    order.providerStatusCheckError = 'تعذر جلب حالة SmmNine بعد قبول الطلب.';
-    try { await persist(); } catch (_) { /* Keep the previously saved provider order ID. */ }
-  }
+  await refreshProviderOrderStatus(order, { force: true });
   res.status(201).json({ ok: true, order: orderForClient(order), balance: user.points });
   });
 });
@@ -2008,7 +2066,7 @@ app.put('/api/admin/services/:id', requireTelegram, requireAdmin, (req, res) => 
 });
 
 app.post('/api/admin/provider', requireTelegram, requireAdmin, (req, res) => {
-  const baseUrl = cleanText(req.body && req.body.baseUrl, 500).replace(/\/$/, '');
+  const baseUrl = cleanText(req.body && req.body.baseUrl || store.settings.provider.baseUrl || '', 500).replace(/\/$/, '');
   const apiKey = cleanText(req.body && req.body.apiKey, 1000);
   if (baseUrl && !isHttpsUrl(baseUrl)) return res.status(400).json({ error: 'رابط المزوّد يجب أن يكون HTTPS صالحًا.' });
   if (apiKey) {
@@ -2039,14 +2097,12 @@ app.post('/api/admin/provider/verify', requireTelegram, requireAdmin, async (_re
     return res.status(statusCode).json({ ok: false, ready: false, error: issues.join(' '), issues, providerSettings: providerSettingsForAdmin(), ...details });
   };
 
-  if (!provider.apiKeyCiphertext) return stop(['مفتاح SmmNine غير محفوظ في إعدادات التطبيق.']);
+  if (!provider.apiKeyCiphertext) return stop(['مفتاح المزوّد غير محفوظ في إعدادات التطبيق.']);
   if (!providerEncryptionKey()) return stop(['تشفير إعدادات المزوّد غير متاح على الخادم.'], 503);
-  if (String(provider.baseUrl || '').replace(/\/$/, '') !== SMMNINE_API_ENDPOINT) {
-    return stop([`رابط API يجب أن يكون ${SMMNINE_API_ENDPOINT}.`]);
-  }
+  if (String(provider.baseUrl || '').replace(/\/$/, '') !== SMMNINE_API_ENDPOINT) return stop(['رابط الربط لا يطابق إعدادات الخدمة.']);
   if (!service) return stop(['خدمة تيليجرام الأساسية غير موجودة في إعدادات التطبيق.']);
   if (!service.enabled) return stop(['خدمة تيليجرام غير مفعّلة في التطبيق.']);
-  if (!String(service.providerServiceId || '').trim()) return stop(['معرّف خدمة SmmNine غير مضبوط في إعدادات الخدمة.']);
+  if (!String(service.providerServiceId || '').trim()) return stop(['معرّف خدمة المزوّد غير مضبوط في إعدادات الخدمة.']);
 
   let client;
   let services;
@@ -2056,7 +2112,7 @@ app.post('/api/admin/provider/verify', requireTelegram, requireAdmin, async (_re
     [services, balance] = await Promise.all([client.listServices(), client.getBalance()]);
   } catch (error) {
     const message = error instanceof ProviderApiError && error.kind === 'configuration'
-      ? error.message : 'تعذر التحقق من قائمة الخدمات ورصيد SmmNine عبر عمليات القراءة فقط.';
+      ? error.message : 'تعذر التحقق من قائمة الخدمات والرصيد عبر عمليات القراءة فقط.';
     return stop([message], 502);
   }
 
@@ -2141,14 +2197,15 @@ app.delete('/api/admin/tiktok-session', requireTelegram, requireAdmin, (_req, re
 app.post('/api/admin/orders/:id/status', requireTelegram, requireAdmin, (req, res) => {
   const order = store.orders.find((item) => item.id === req.params.id);
   if (!order) return res.status(404).json({ error: 'الطلب غير موجود.' });
+  if (order.providerOrderId) return res.status(409).json({ error: 'حالة هذا الطلب تُحدّث تلقائيًا من وهم.' });
   const status = cleanText(req.body && req.body.status, 30);
   if (!['pending', 'processing', 'completed', 'rejected'].includes(status)) return res.status(400).json({ error: 'حالة الطلب غير صالحة.' });
   if (order.refundedAt && status !== 'rejected') return res.status(409).json({ error: 'تم استرداد رصيد هذا الطلب؛ لا يمكن إعادة فتحه.' });
   if (status === 'rejected' && ['submitting', 'unknown'].includes(order.providerSubmissionState)) {
-    return res.status(409).json({ error: 'استلام SmmNine غير مؤكد؛ لا يمكن رفض الطلب أو استرداد النقاط قبل التحقق من الطلب لدى المزود.' });
+    return res.status(409).json({ error: 'استلام وهم غير مؤكد؛ لا يمكن رفض الطلب أو استرداد النقاط قبل التحقق من الطلب لدى المزود.' });
   }
   if (status === 'rejected' && order.providerOrderId && !['canceled', 'cancelled'].includes(String(order.providerStatus || '').toLowerCase())) {
-    return res.status(409).json({ error: 'لا يمكن استرداد هذا الطلب قبل تأكيد إلغائه من SmmNine وتحديث حالته.' });
+    return res.status(409).json({ error: 'لا يمكن استرداد هذا الطلب قبل تأكيد إلغائه من وهم وتحديث حالته.' });
   }
   const wasRejected = order.status === 'rejected';
   order.status = status;
@@ -2167,22 +2224,15 @@ app.post('/api/admin/orders/:id/status', requireTelegram, requireAdmin, (req, re
 app.post('/api/admin/orders/:id/provider-status', requireTelegram, requireAdmin, async (req, res) => {
   const order = store.orders.find((item) => item.id === req.params.id);
   if (!order) return res.status(404).json({ error: 'الطلب غير موجود.' });
-  if (!order.providerOrderId) return res.status(409).json({ error: 'لا يوجد معرّف SmmNine لهذا الطلب.' });
-  let providerStatus;
-  try { providerStatus = await providerClientFromSettings().getOrderStatus(order.providerOrderId); }
-  catch (_) { return res.status(502).json({ error: 'تعذر تحديث حالة الطلب من SmmNine.' }); }
-  order.providerStatus = providerStatus.status;
-  order.providerStatusUpdatedAt = nowIso();
-  order.providerCharge = providerStatus.charge;
-  order.providerStartCount = providerStatus.startCount;
-  order.providerRemaining = providerStatus.remains;
-  order.providerCurrency = providerStatus.currency;
-  order.providerStatusCheckError = '';
-  if (providerStatus.status.toLowerCase() === 'completed' && !order.refundedAt) order.status = 'completed';
-  order.updatedAt = nowIso();
-  try { await persist(); }
-  catch (_) { return res.status(503).json({ error: 'وصلت حالة SmmNine لكن تعذر حفظها.' }); }
+  if (!order.providerOrderId) return res.status(409).json({ error: 'لا يوجد معرّف وهم لهذا الطلب.' });
+  const updated = await refreshProviderOrderStatus(order, { force: true });
+  if (!updated) return res.status(502).json({ error: order.providerStatusCheckError || 'تعذر تحديث حالة الطلب الآن.' });
   res.json({ ok: true, order: orderForAdmin(order) });
+});
+
+app.post('/api/admin/orders/refresh-status', requireTelegram, requireAdmin, async (_req, res) => {
+  await refreshProviderStatuses(store.orders);
+  res.json({ orders: sortedNewest(store.orders, 300).map(orderForAdmin) });
 });
 
 app.post('/api/admin/orders/:id/provider-reconcile', requireTelegram, requireAdmin, async (req, res) => {
@@ -2192,25 +2242,25 @@ app.post('/api/admin/orders/:id/provider-reconcile', requireTelegram, requireAdm
     return res.status(409).json({ error: 'هذا الطلب لا يحتاج إلى مصالحة يدوية.' });
   }
   const providerOrderId = cleanText(req.body && req.body.providerOrderId, 100);
-  if (!/^[A-Za-z0-9._:-]{1,100}$/.test(providerOrderId)) return res.status(400).json({ error: 'رقم طلب SmmNine غير صالح.' });
-  if (req.body?.confirmMatch !== true) return res.status(400).json({ error: 'أكد أولًا أن رقم SmmNine يخص رابط الطلب وكميته في لوحة المزود.' });
+  if (!/^[A-Za-z0-9._:-]{1,100}$/.test(providerOrderId)) return res.status(400).json({ error: 'رقم طلب وهم غير صالح.' });
+  if (req.body?.confirmMatch !== true) return res.status(400).json({ error: 'أكد أولًا أن رقم الطلب يخص الرابط والكمية في لوحة المزود.' });
   let providerStatus;
   try { providerStatus = await providerClientFromSettings().getOrderStatus(providerOrderId); }
-  catch (_) { return res.status(502).json({ error: 'تعذر تأكيد رقم الطلب وحالته من SmmNine؛ لم يُربط الطلب.' }); }
+  catch (_) { return res.status(502).json({ error: 'تعذر تأكيد رقم الطلب وحالته من وهم؛ لم يُربط الطلب.' }); }
   order.providerOrderId = providerOrderId;
   order.providerSubmissionState = 'submitted';
   order.providerStatus = providerStatus.status;
   order.providerStatusUpdatedAt = nowIso();
+  order.providerStatusCheckAttemptedAt = order.providerStatusUpdatedAt;
   order.providerCharge = providerStatus.charge;
   order.providerStartCount = providerStatus.startCount;
   order.providerRemaining = providerStatus.remains;
   order.providerCurrency = providerStatus.currency;
   order.providerStatusCheckError = '';
-  if (providerStatus.status.toLowerCase() === 'completed' && !order.refundedAt) order.status = 'completed';
-  else if (!order.refundedAt) order.status = 'processing';
+  if (!order.refundedAt) order.status = internalStatusForProvider(providerStatus.status) || 'processing';
   order.updatedAt = nowIso();
   try { await persist(); }
-  catch (_) { return res.status(503).json({ error: 'تأكد رقم الطلب لدى SmmNine لكن تعذر حفظ الربط؛ لا تعِد إرسال الطلب.' }); }
+  catch (_) { return res.status(503).json({ error: 'تأكد رقم الطلب لدى وهم لكن تعذر حفظ الربط؛ لا تعِد إرسال الطلب.' }); }
   res.json({ ok: true, order: orderForAdmin(order) });
 });
 
